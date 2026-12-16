@@ -1,0 +1,124 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { censorProfanity } from '../chat/censor';
+
+export interface ChatMessage {
+  id: string;
+  name: string;
+  text: string;
+  at: number;
+  self?: boolean;
+}
+
+interface Props {
+  messages: ChatMessage[];
+  onSend: (text: string) => void;
+  open: boolean;
+  onToggle: () => void;
+  disabled?: boolean;
+}
+
+export function ChatPanel({
+  messages,
+  onSend,
+  open,
+  onToggle,
+  disabled,
+}: Props) {
+  const [draft, setDraft] = useState('');
+  const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages, open]);
+
+  useEffect(() => {
+    if (open) inputRef.current?.focus();
+  }, [open]);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const raw = draft.trim();
+    if (!raw || disabled) return;
+    onSend(censorProfanity(raw));
+    setDraft('');
+  };
+
+  return (
+    <div className={`chat ${open ? 'chat--open' : ''}`}>
+      <button
+        type="button"
+        className="chat__toggle"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls="game-chat-panel"
+        title={open ? 'Sohbeti kapat' : 'Sohbeti aç'}
+      >
+        <span>Sohbet</span>
+        {!open && messages.length > 0 && (
+          <span className="chat__badge">{Math.min(messages.length, 99)}</span>
+        )}
+      </button>
+
+      {open && (
+        <div
+          id="game-chat-panel"
+          className="chat__panel"
+          role="log"
+          aria-live="polite"
+          aria-label="Masa sohbeti"
+        >
+          <header className="chat__head">
+            <strong>Sohbet</strong>
+            <button
+              type="button"
+              className="chat__close"
+              onClick={onToggle}
+              aria-label="Kapat"
+            >
+              ×
+            </button>
+          </header>
+
+          <div className="chat__list" ref={listRef}>
+            {messages.length === 0 && (
+              <p className="chat__empty">Henüz mesaj yok. Selam ver!</p>
+            )}
+            {messages.map((m) => (
+              <div
+                key={m.id}
+                className={`chat__msg ${m.self ? 'chat__msg--self' : ''}`}
+              >
+                <span className="chat__name">{m.self ? 'Sen' : m.name}</span>
+                <span className="chat__text">{m.text}</span>
+              </div>
+            ))}
+          </div>
+
+          <form className="chat__form" onSubmit={submit}>
+            <input
+              ref={inputRef}
+              className="chat__input"
+              type="text"
+              maxLength={160}
+              placeholder={disabled ? 'Sohbet kapalı' : 'Mesaj yaz…'}
+              value={draft}
+              disabled={disabled}
+              onChange={(e) => setDraft(e.target.value)}
+              autoComplete="off"
+            />
+            <button
+              type="submit"
+              className="chat__send"
+              disabled={disabled || !draft.trim()}
+            >
+              Gönder
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
