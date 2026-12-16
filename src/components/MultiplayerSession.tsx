@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   createInitialState,
   reportCheat,
@@ -84,8 +84,8 @@ export function MultiplayerSession({
     [room],
   );
 
-  // Host: oyun başlayınca masa kur
-  useEffect(() => {
+  // Host: oyun başlayınca masa kur (paint öncesi — boş state ile çökme olmasın)
+  useLayoutEffect(() => {
     if (room.phase !== 'playing' || !room.isHost || !room.roster) return;
     if (startedRef.current) return;
     startedRef.current = true;
@@ -434,8 +434,15 @@ export function MultiplayerSession({
         }
       : null;
 
-  // Playing
+  // Playing — host: canon henüz dağılmadan GameScreen boş players ile çökmesin
   if (room.isHost) {
+    if (canon.phase !== 'playing' || canon.players.length < 4) {
+      return (
+        <div className="menu">
+          <p className="menu__hint">Masa kuruluyor…</p>
+        </div>
+      );
+    }
     const view = rotateToLocal(canon, 0);
     return (
       <GameScreen

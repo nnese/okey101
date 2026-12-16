@@ -128,11 +128,12 @@ export function GameScreen({
   const top = state.players[2];
   const left = state.players[1];
   const right = state.players[3];
+  const seatsReady = !!(me && top && left && right);
   const discardTop = state.discard[state.discard.length - 1];
-  const canDraw = humanNeedsDraw(state);
-  const canTakeDiscard = humanCanTakeDiscard(state);
-  const canDiscard = humanCanDiscard(state);
-  const hint = me ? getOpeningHint(state) : 0;
+  const canDraw = seatsReady && humanNeedsDraw(state);
+  const canTakeDiscard = seatsReady && humanCanTakeDiscard(state);
+  const canDiscard = seatsReady && humanCanDiscard(state);
+  const hint = seatsReady ? getOpeningHint(state) : 0;
   const playing = state.phase === 'playing';
   const myTurn = state.currentPlayer === 0 && playing;
   const canArrange = playing;
@@ -309,6 +310,14 @@ export function GameScreen({
     !!drag &&
     (drag.source === 'stock' || drag.source === 'discard') &&
     drag.over === 'hand';
+
+  if (!seatsReady || !me || !top || !left || !right) {
+    return (
+      <div className="menu">
+        <p className="menu__hint">Masa kuruluyor…</p>
+      </div>
+    );
+  }
 
   return (
     <div className={`table ${drag ? 'table--dragging' : ''}`}>
