@@ -14,6 +14,30 @@ function listMimFiles(dir: string): string[] {
     .sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }));
 }
 
+/** Kaynak: önce ../mim (neseproje/mim), yoksa public/mim */
+function resolveMimSource(root: string): string {
+  const sibling = path.resolve(root, '..', 'mim');
+  if (fs.existsSync(sibling)) return sibling;
+  return path.join(root, 'public', 'mim');
+}
+
+/** Kaynak görselleri public/mim’e kopyala (Vite/Render dist için). */
+function syncMimToPublic(sourceDir: string, publicDir: string) {
+  fs.mkdirSync(publicDir, { recursive: true });
+  for (const file of listMimFiles(sourceDir)) {
+    const from = path.join(sourceDir, file);
+    const to = path.join(publicDir, file);
+    try {
+      const srcStat = fs.statSync(from);
+      const dstOk =
+        fs.existsSync(to) && fs.statSync(to).mtimeMs >= srcStat.mtimeMs;
+      if (!dstOk) fs.copyFileSync(from, to);
+    } catch {
+      fs.copyFileSync(from, to);
+    }
+  }
+}
+
 function invalidateMimModule(server: ViteDevServer) {
   const mod = server.moduleGraph.getModuleById(RESOLVED_ID);
   if (!mod) return;
@@ -21,33 +45,61 @@ function invalidateMimModule(server: ViteDevServer) {
   server.ws.send({ type: 'full-reload' });
 }
 
-/** public/mim içindeki görselleri virtual:mim-files olarak sunar; ekleyince / silince yenilenir. */
+/** mim klasöründeki görselleri virtual:mim-files olarak sunar; ekleyince yenilenir. */
 export function mimFilesPlugin(): Plugin {
-  let mimDir = '';
+  let root = '';
+  let sourceDir = '';
+  let publicDir = '';
+
+  const refreshFiles = (): string[] => {
+    syncMimToPublic(sourceDir, publicDir);
+    const set = new Set([
+      ...listMimFiles(sourceDir),
+      ...listMimFiles(publicDir),
+    ]);
+    for (const f of set) {
+      const src = path.join(sourceDir, f);
+      const dst = path.join(publicDir, f);
+      if (fs.existsSync(src) && !fs.existsSync(dst)) {
+        fs.copyFileSync(src, dst);
+      }
+    }
+    return [...set].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }));
+  };
 
   return {
     name: 'mim-files',
     configResolved(config) {
-      mimDir = path.join(config.root, 'public', 'mim');
+      root = config.root;
+      sourceDir = resolveMimSource(root);
+      publicDir = path.join(root, 'public', 'mim');
+    },
+    buildStart() {
+      refreshFiles();
     },
     resolveId(id) {
       if (id === VIRTUAL_ID) return RESOLVED_ID;
     },
     load(id) {
       if (id !== RESOLVED_ID) return;
-      const files = listMimFiles(mimDir);
+      const files = refreshFiles();
       return `export default ${JSON.stringify(files)};\n`;
     },
     configureServer(server) {
-      if (!fs.existsSync(mimDir)) {
-        fs.mkdirSync(mimDir, { recursive: true });
+      fs.mkdirSync(publicDir, { recursive: true });
+      if (!fs.existsSync(sourceDir)) {
+        fs.mkdirSync(sourceDir, { recursive: true });
       }
-      server.watcher.add(mimDir);
+      server.watcher.add(sourceDir);
+      server.watcher.add(publicDir);
 
       const onFsChange = (file: string) => {
         const normalized = path.normalize(file);
-        if (!normalized.startsWith(path.normalize(mimDir))) return;
+        const inSource = normalized.startsWith(path.normalize(sourceDir));
+        const inPublic = normalized.startsWith(path.normalize(publicDir));
+        if (!inSource && !inPublic) return;
         if (!IMAGE_RE.test(normalized) && path.extname(normalized) !== '') return;
+        refreshFiles();
         invalidateMimModule(server);
       };
 

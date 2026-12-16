@@ -18,7 +18,9 @@ function idFromFile(file: string): string {
 
 function labelFromId(id: string): string {
   if (!id) return 'Mim';
-  return id.charAt(0).toUpperCase() + id.slice(1);
+  return id
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 function memeFromFile(file: string): MemeReaction {
