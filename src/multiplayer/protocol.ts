@@ -34,6 +34,9 @@ export type PeerAction =
   | { kind: 'sortRuns' }
   | { kind: 'autoSort' }
   | { kind: 'syncRack'; rackSlots: (string | null)[]; selectedIds: string[] }
+  | { kind: 'pocket'; tileIds: string[] }
+  | { kind: 'unpocket'; tileIds?: string[] }
+  | { kind: 'reportCheat'; targetSeat: number }
   | { kind: 'nextRound' }
   | { kind: 'newGame' };
 
@@ -46,6 +49,12 @@ export type ClientToServer =
   | { type: 'action'; action: PeerAction }
   | { type: 'reaction'; emoji: string }
   | { type: 'chat'; text: string }
+  | {
+      type: 'watch_ad';
+      seat: number;
+      reason: 'cheat_caught' | 'false_report';
+      seconds?: number;
+    }
   | { type: 'ping' };
 
 export type ServerToClient =
@@ -63,6 +72,12 @@ export type ServerToClient =
       name: string;
       text: string;
       at: number;
+    }
+  | {
+      type: 'watch_ad';
+      seat: number;
+      reason: 'cheat_caught' | 'false_report';
+      seconds: number;
     }
   | { type: 'error'; message: string }
   | { type: 'pong' };

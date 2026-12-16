@@ -569,6 +569,24 @@ export function canOpen(
   return null;
 }
 
+/**
+ * Yerden alma: o taş eline gelince açılış/per mümkün olmalı
+ * ve yerden alınan taş o perlerin içinde kullanılmalı.
+ * İlk açılış 101; açılmış elde ek per (eşik 1).
+ */
+export function canTakeDiscardTile(
+  hand: Tile[],
+  hasOpened: boolean,
+  tile: Tile,
+  okey: OkeyRef,
+): boolean {
+  const withTile = [...hand, tile];
+  const threshold = hasOpened ? 1 : 101;
+  const result = canOpen(withTile, okey, threshold);
+  if (!result) return false;
+  return result.melds.some((meld) => meld.some((t) => t.id === tile.id));
+}
+
 export function handPenalty(hand: Tile[], okey: OkeyRef): number {
   return hand.reduce((sum, t) => {
     // Gerçek okey elde kalırsa ağır ceza

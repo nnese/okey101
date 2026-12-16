@@ -25,6 +25,8 @@ export function ChatPanel({
   disabled,
 }: Props) {
   const [draft, setDraft] = useState('');
+  const [lastReadAt, setLastReadAt] = useState(() => Date.now());
+  const wasOpen = useRef(false);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -37,6 +39,21 @@ export function ChatPanel({
   useEffect(() => {
     if (open) inputRef.current?.focus();
   }, [open]);
+
+  // Açıp kapatınca: o ana kadarki mesajlar okundu
+  useEffect(() => {
+    if (wasOpen.current && !open) {
+      const latestOther = messages
+        .filter((m) => !m.self)
+        .reduce((max, m) => Math.max(max, m.at), 0);
+      setLastReadAt(Math.max(Date.now(), latestOther));
+    }
+    wasOpen.current = open;
+  }, [open, messages]);
+
+  const hasUnreadOthers =
+    !open &&
+    messages.some((m) => !m.self && m.at > lastReadAt);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -57,8 +74,12 @@ export function ChatPanel({
         title={open ? 'Sohbeti kapat' : 'Sohbeti aç'}
       >
         <span>Sohbet</span>
-        {!open && messages.length > 0 && (
-          <span className="chat__badge">{Math.min(messages.length, 99)}</span>
+        {hasUnreadOthers && (
+          <span
+            className="chat__dot"
+            aria-label="Okunmamış mesaj"
+            title="Yeni mesaj"
+          />
         )}
       </button>
 

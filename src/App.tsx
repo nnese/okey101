@@ -5,6 +5,7 @@ import { MenuScreen } from './components/MenuScreen';
 import { MultiplayerSession } from './components/MultiplayerSession';
 import {
   createInitialState,
+  maybeAiRandomCheatReport,
   runAiTurn,
   runAutoHumanTurn,
   startNewGame,
@@ -93,7 +94,11 @@ export default function App() {
 
     const timer = window.setTimeout(() => {
       setState((prev) => {
-        const next = runAiTurn(prev, difficulty);
+        const reporterId = prev.currentPlayer;
+        let next = runAiTurn(prev, difficulty);
+        // Tur sonrası tamamen rastgele hile ihbarı (çoğu zaman yok)
+        const report = maybeAiRandomCheatReport(next, reporterId);
+        if (report) next = report.state;
         aiLock.current = false;
         return next;
       });

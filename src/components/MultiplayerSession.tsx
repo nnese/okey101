@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createInitialState,
+  reportCheat,
   runAiTurn,
   runAutoTurnForSeat,
   startNewGame,
@@ -154,6 +155,53 @@ export function MultiplayerSession({
         });
         return;
       }
+      if (detail.action.kind === 'reportCheat') {
+        const targetSeat = detail.action.targetSeat;
+        setCanon((prev) => {
+          const local = rotateToLocal(prev, detail.seat);
+          const result = reportCheat(local, 0, targetSeat);
+          // Sonucu canonical'a yaz: rotate tersine
+          const N = 4;
+          const unmap = (viewIdx: number) => (viewIdx + detail.seat) % N;
+          const players = result.state.players.map((p, viewIdx) => {
+            const canonIdx = unmap(viewIdx);
+            const prevP = prev.players[canonIdx];
+            return {
+              ...p,
+              id: canonIdx,
+              name: prevP.name,
+              isHuman: prevP.isHuman,
+              persona: prevP.persona,
+            };
+          });
+          // players array is in view order — reorder to canonical
+          const canonPlayers = [0, 1, 2, 3].map((canonIdx) => {
+            const viewIdx = (canonIdx - detail.seat + N) % N;
+            return { ...players[viewIdx], id: canonIdx };
+          });
+          const next: GameState = {
+            ...result.state,
+            players: canonPlayers,
+            currentPlayer: unmap(result.state.currentPlayer),
+            dealer: unmap(result.state.dealer),
+            rackSlots: prev.rackSlots,
+            selectedIds: prev.selectedIds,
+          };
+          if (detail.seat === 0) {
+            next.rackSlots = result.state.rackSlots;
+            next.selectedIds = result.state.selectedIds;
+          }
+          pushViews(next, secondsLeft);
+          const adCanonSeat = unmap(result.adForPlayerId);
+          room.sendWatchAd(
+            adCanonSeat,
+            result.caught ? 'cheat_caught' : 'false_report',
+            3,
+          );
+          return next;
+        });
+        return;
+      }
       setCanon((prev) => {
         const next = applyPeerAction(prev, detail.seat, detail.action);
         pushViews(next, secondsLeft);
@@ -162,7 +210,7 @@ export function MultiplayerSession({
     };
     window.addEventListener('okey-peer-action', onPeer);
     return () => window.removeEventListener('okey-peer-action', onPeer);
-  }, [room.isHost, pushViews, turnSeconds, secondsLeft]);
+  }, [room.isHost, pushViews, turnSeconds, secondsLeft, room]);
 
   const hostTurnHuman =
     room.isHost &&
@@ -370,6 +418,22 @@ export function MultiplayerSession({
     );
   }
 
+  const forcedAd =
+    room.lastWatchAd && room.seat != null && room.lastWatchAd.seat === room.seat
+      ? {
+          key: room.lastWatchAd.key,
+          title:
+            room.lastWatchAd.reason === 'cheat_caught'
+              ? 'Hile yakalandı — reklam'
+              : 'Yanlış ihbar — reklam',
+          subtitle:
+            room.lastWatchAd.reason === 'cheat_caught'
+              ? 'Cebindeki taşlar istakaya döndü.'
+              : 'Boş ihbar cezası.',
+          seconds: room.lastWatchAd.seconds,
+        }
+      : null;
+
   // Playing
   if (room.isHost) {
     const view = rotateToLocal(canon, 0);
@@ -434,6 +498,19 @@ export function MultiplayerSession({
           self: m.from === room.playerId,
         }))}
         onChatSend={(text) => room.sendChat(text)}
+        onReportCheatNet={(targetSeat) => {
+          setCanon((prev) => {
+            const result = reportCheat(prev, 0, targetSeat);
+            pushViews(result.state, secondsLeft);
+            room.sendWatchAd(
+              result.adForPlayerId,
+              result.caught ? 'cheat_caught' : 'false_report',
+              3,
+            );
+            return result.state;
+          });
+        }}
+        forcedAd={forcedAd}
       />
     );
   }
@@ -477,6 +554,10 @@ export function MultiplayerSession({
         self: m.from === room.playerId,
       }))}
       onChatSend={(text) => room.sendChat(text)}
+      onReportCheatNet={(targetSeat) =>
+        room.sendAction({ kind: 'reportCheat', targetSeat })
+      }
+      forcedAd={forcedAd}
     />
   );
 }

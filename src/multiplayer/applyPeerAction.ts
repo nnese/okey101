@@ -6,7 +6,9 @@ import {
   drawFromDiscard,
   drawFromStock,
   openWithSelection,
+  pocketSelectedTiles,
   reorderHand,
+  unpocketTiles,
   sortHandPairs,
   sortHandRuns,
   takeOkeyFromBoard,
@@ -21,7 +23,11 @@ export function applyPeerAction(
   seat: number,
   action: PeerAction,
 ): GameState {
-  if (action.kind === 'nextRound' || action.kind === 'newGame') {
+  if (
+    action.kind === 'nextRound' ||
+    action.kind === 'newGame' ||
+    action.kind === 'reportCheat'
+  ) {
     return canonical;
   }
 
@@ -84,7 +90,19 @@ export function applyPeerAction(
         ...local,
         rackSlots: action.rackSlots,
         selectedIds: action.selectedIds,
+        players: local.players.map((p, i) =>
+          i === 0 ? { ...p, rackSlots: action.rackSlots } : p,
+        ),
       };
+      break;
+    case 'pocket':
+      nextLocal = pocketSelectedTiles({
+        ...local,
+        selectedIds: action.tileIds,
+      });
+      break;
+    case 'unpocket':
+      nextLocal = unpocketTiles(local, action.tileIds);
       break;
     default:
       break;

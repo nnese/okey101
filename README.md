@@ -1,6 +1,14 @@
 # Okey 101
 
-Tek kişilik Okey 101 — üç AI rakibe karşı. Web’de oynanır; Capacitor ile Android APK / AAB (Play Store) üretilir.
+Tek / çok oyunculu Okey 101. Web’de oynanır; Capacitor ile Android APK / AAB (Play Store) üretilir.
+
+## Oyna (web)
+
+Canlı adres (GitHub kullanıcı adı yok): **https://masa13-okey.onrender.com**
+
+Render ücretsiz planda ilk açılış ~1 dk sürebilir (uyku sonrası uyanma).
+
+Yeniden yayınlamak için: [Deploy to Render](https://render.com/deploy?repo=https://github.com/nnese/okey101)
 
 ## Geliştirme
 

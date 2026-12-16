@@ -27,6 +27,10 @@ export interface PlayerState {
   hasOpened: boolean;
   board: Meld[];
   score: number;
+  /** Cebe atılan (gizlenen) taşlar — istakada görünmez. */
+  pocket: Tile[];
+  /** İstaka düzeni (diğerleri kapalı taş olarak görür). */
+  rackSlots: (string | null)[];
 }
 
 export type Phase =
@@ -57,6 +61,11 @@ export interface GameState {
   drewThisTurn: boolean;
   /** Tur bitince herkesin kalan eli (gösterim). */
   revealedHands: { playerId: number; tiles: Tile[]; penalty: number }[] | null;
+  /**
+   * Bu elde cep hilesi yapacak AI (null = bu elde kimse hile yapmaz).
+   * Her elde değil; dağıtımda düşük şansla seçilir.
+   */
+  aiPocketCheaterId: number | null;
 }
 
 export type Difficulty = 'easy' | 'normal' | 'hard';

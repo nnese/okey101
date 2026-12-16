@@ -1,0 +1,14 @@
+# Render Blueprint — yayın adresi: https://masa13-okey.onrender.com
+# (GitHub kullanıcı adı linkte görünmez)
+services:
+  - type: web
+    name: masa13-okey
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install && npm run build
+    startCommand: node server/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: '20'

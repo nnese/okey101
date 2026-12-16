@@ -1,4 +1,5 @@
 import type { PlayerState, Tile, TileColor } from '../game/types';
+import { MiniRack } from './MiniRack';
 import { ReactionBubble } from './ReactionBubble';
 import { TileView } from './TileView';
 
@@ -16,6 +17,11 @@ interface Props {
   revealTiles?: Tile[];
   revealPenalty?: number;
   okey?: { color: TileColor; number: number } | null;
+  /** Rakip istakasını kapalı göster */
+  showRack?: boolean;
+  /** Hile bildir (yalnız rakipler) */
+  onReportCheat?: () => void;
+  reportDisabled?: boolean;
 }
 
 function PersonaArt({ personaId }: { personaId: string }) {
@@ -40,7 +46,7 @@ function PersonaArt({ personaId }: { personaId: string }) {
   );
 }
 
-/** Masada kompakt oyuncu kartı — tur bitince kalan el açılır. */
+/** Masada kompakt oyuncu kartı — şeffaf kapalı istaka + hile bildir. */
 export function OpponentSeat({
   player,
   position,
@@ -49,8 +55,12 @@ export function OpponentSeat({
   revealTiles,
   revealPenalty,
   okey = null,
+  showRack = false,
+  onReportCheat,
+  reportDisabled,
 }: Props) {
   const revealing = !!revealTiles;
+  const isSelf = position === 'bottom';
 
   return (
     <aside
@@ -60,6 +70,7 @@ export function OpponentSeat({
         isTurn ? 'seat--turn' : '',
         player.hasOpened ? 'seat--opened' : '',
         revealing ? 'seat--reveal' : '',
+        showRack ? 'seat--with-rack' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -94,8 +105,24 @@ export function OpponentSeat({
                   : 'Kapalı'}
             </span>
           </div>
+          {onReportCheat && !isSelf && !revealing && (
+            <button
+              type="button"
+              className="seat__report"
+              disabled={reportDisabled}
+              onClick={onReportCheat}
+              title="Cebe taş saklıyorsa bildir"
+            >
+              Hile bildir
+            </button>
+          )}
         </div>
       </div>
+
+      {showRack && !revealing && (
+        <MiniRack player={player} dimmed />
+      )}
+
       {revealing && revealTiles.length > 0 && (
         <div className="seat__reveal" aria-label={`${player.name} kalan eli`}>
           {revealTiles.map((t, i) => (

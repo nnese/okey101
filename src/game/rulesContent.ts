@@ -38,8 +38,8 @@ export const RULE_SECTIONS: RuleSection[] = [
     id: 'turn',
     title: 'Sıra: çek, aç/işle, at',
     paragraphs: [
-      'Sıranda desteden veya yerdeki son taştan bir taş alırsın; sonra bir taş atarsın.',
-      'Bu oyunda yerden alınan taş açılışa / işleme katılabilir; çekmeden atılamaz.',
+      'Sıranda desteden veya (şart varsa) yerdeki son taştan bir taş alırsın; sonra bir taş atarsın.',
+      'Yerden taş ancak o taşla elini açabiliyorsan (101) veya açtıktan sonra o taşla geçerli per indirebiliyorsan alınır; alındığı anda perler otomatik iner. Aksi halde yalnızca desteden çekilir.',
     ],
   },
   {
@@ -118,7 +118,7 @@ export const TIP_DEFS: Record<TipId, TipDef> = {
   draw: {
     id: 'draw',
     title: 'Taş çek',
-    body: 'Desteden veya yerdeki son taştan çek (sürükleyerek istediğin slota da koyabilirsin).',
+    body: 'Desteden çek. Yerden yalnızca o taşla 101 açabiliyorsan (veya açtıysan o taşla per indirebiliyorsan) alabilirsin.',
   },
   open101: {
     id: 'open101',

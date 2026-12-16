@@ -9,13 +9,17 @@ import {
   drawFromStock,
   getOpeningHint,
   humanCanDiscard,
+  humanCanTakeDiscard,
   humanNeedsDraw,
   listAttachableTileIds,
   listAttachTargets,
   listOkeyTakeTileIds,
   listTakeOkeyTargets,
   openWithSelection,
+  pocketSelectedTiles,
   reorderHand,
+  reportCheat,
+  unpocketTiles,
   sortHandPairs,
   sortHandRuns,
   takeOkeyFromBoard,
@@ -26,6 +30,7 @@ import { COLOR_LABEL } from '../game/tiles';
 import { useGameTips } from '../hooks/useGameTips';
 import { useTableDrag } from '../hooks/useTableDrag';
 import type { PeerAction } from '../multiplayer/protocol';
+import { AdOverlay } from './AdOverlay';
 import { ChatPanel, type ChatMessage } from './ChatPanel';
 import { DragGhost } from './DragGhost';
 import { HandRack } from './HandRack';
@@ -57,6 +62,15 @@ interface Props {
   externalReaction?: { seat: number; emoji: string; key: number } | null;
   chatMessages?: ChatMessage[];
   onChatSend?: (text: string) => void;
+  /** Çok oyunculu: hosta hile bildirimi */
+  onReportCheatNet?: (targetSeat: number) => void;
+  /** Dışarıdan zorunlu reklam (MP) */
+  forcedAd?: {
+    key: number;
+    title: string;
+    subtitle?: string;
+    seconds?: number;
+  } | null;
 }
 
 export function GameScreen({
@@ -73,14 +87,50 @@ export function GameScreen({
   externalReaction,
   chatMessages = [],
   onChatSend,
+  onReportCheatNet,
+  forcedAd = null,
 }: Props) {
   const [chatOpen, setChatOpen] = useState(false);
+  const [ad, setAd] = useState<{
+    title: string;
+    subtitle?: string;
+    seconds: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!forcedAd) return;
+    setAd({
+      title: forcedAd.title,
+      subtitle: forcedAd.subtitle,
+      seconds: forcedAd.seconds ?? 3,
+    });
+  }, [forcedAd]);
+
+  // AI (veya başka kaynak) hile bildirince sen reklam izlersin
+  useEffect(() => {
+    if (netSend) return; // MP forcedAd ile gelir
+    const a = state.lastAction;
+    if (a === 'cheat-caught:0') {
+      setAd({
+        title: 'Hile yakalandı — reklam',
+        subtitle: 'Cebindeki taşlar istakaya döndü.',
+        seconds: 3,
+      });
+    } else if (a === 'cheat-false:0') {
+      setAd({
+        title: 'Yanlış ihbar — reklam',
+        subtitle: 'Boş ihbar cezası.',
+        seconds: 3,
+      });
+    }
+  }, [state.lastAction, netSend]);
   const me = state.players[0];
   const top = state.players[2];
   const left = state.players[1];
   const right = state.players[3];
   const discardTop = state.discard[state.discard.length - 1];
   const canDraw = humanNeedsDraw(state);
+  const canTakeDiscard = humanCanTakeDiscard(state);
   const canDiscard = humanCanDiscard(state);
   const hint = me ? getOpeningHint(state) : 0;
   const playing = state.phase === 'playing';
@@ -205,13 +255,14 @@ export function GameScreen({
   );
   const onDrawDiscard = useCallback(
     (slotIndex?: number) => {
+      if (!canTakeDiscard && !netSend) return;
       if (netSend) {
         netSend({ kind: 'drawDiscard' });
         return;
       }
       apply((s) => drawFromDiscard(s, slotIndex));
     },
-    [apply, netSend],
+    [apply, netSend, canTakeDiscard],
   );
 
   const { drag, begin } = useTableDrag({
@@ -223,7 +274,7 @@ export function GameScreen({
     onReorderHand,
     onDiscardHand,
     onDrawStock,
-    onDrawDiscard,
+    onDrawDiscard: canTakeDiscard ? onDrawDiscard : () => {},
     onAttachToMeld: (tileId, ownerId, meldIndex) => {
       if (netSend) {
         netSend({ kind: 'attach', tileId, ownerId, meldIndex });
@@ -249,7 +300,8 @@ export function GameScreen({
       : null;
 
   const discardHot =
-    (canDiscard && drag?.source === 'hand') || (canDraw && !!discardTop);
+    (canDiscard && drag?.source === 'hand') ||
+    (canTakeDiscard && !!discardTop);
   const stockHot = canDraw && state.stock.length > 0;
   const discardDropLit =
     drag?.source === 'hand' && drag.over === 'discard' && canDiscard;
@@ -338,6 +390,27 @@ export function GameScreen({
           isTurn={state.currentPlayer === top.id}
           reaction={reactions[top.id]}
           okey={state.okey}
+          showRack={playing}
+          reportDisabled={!!ad || state.phase !== 'playing'}
+          onReportCheat={() => {
+            if (onReportCheatNet) {
+              onReportCheatNet(top.id);
+              return;
+            }
+            const result = reportCheat(state, 0, top.id);
+            apply(() => result.state);
+            if (result.adForPlayerId === 0) {
+              setAd({
+                title: result.caught
+                  ? 'Hile yakalandı — reklam'
+                  : 'Yanlış ihbar — reklam',
+                subtitle: result.caught
+                  ? 'Rakibin cebi boşaltıldı.'
+                  : 'Boş ihbar cezası.',
+                seconds: 3,
+              });
+            }
+          }}
           revealTiles={
             state.revealedHands?.find((r) => r.playerId === top.id)?.tiles
           }
@@ -351,6 +424,27 @@ export function GameScreen({
           isTurn={state.currentPlayer === left.id}
           reaction={reactions[left.id]}
           okey={state.okey}
+          showRack={playing}
+          reportDisabled={!!ad || state.phase !== 'playing'}
+          onReportCheat={() => {
+            if (onReportCheatNet) {
+              onReportCheatNet(left.id);
+              return;
+            }
+            const result = reportCheat(state, 0, left.id);
+            apply(() => result.state);
+            if (result.adForPlayerId === 0) {
+              setAd({
+                title: result.caught
+                  ? 'Hile yakalandı — reklam'
+                  : 'Yanlış ihbar — reklam',
+                subtitle: result.caught
+                  ? 'Rakibin cebi boşaltıldı.'
+                  : 'Boş ihbar cezası.',
+                seconds: 3,
+              });
+            }
+          }}
           revealTiles={
             state.revealedHands?.find((r) => r.playerId === left.id)?.tiles
           }
@@ -364,6 +458,27 @@ export function GameScreen({
           isTurn={state.currentPlayer === right.id}
           reaction={reactions[right.id]}
           okey={state.okey}
+          showRack={playing}
+          reportDisabled={!!ad || state.phase !== 'playing'}
+          onReportCheat={() => {
+            if (onReportCheatNet) {
+              onReportCheatNet(right.id);
+              return;
+            }
+            const result = reportCheat(state, 0, right.id);
+            apply(() => result.state);
+            if (result.adForPlayerId === 0) {
+              setAd({
+                title: result.caught
+                  ? 'Hile yakalandı — reklam'
+                  : 'Yanlış ihbar — reklam',
+                subtitle: result.caught
+                  ? 'Rakibin cebi boşaltıldı.'
+                  : 'Boş ihbar cezası.',
+                seconds: 3,
+              });
+            }
+          }}
           revealTiles={
             state.revealedHands?.find((r) => r.playerId === right.id)?.tiles
           }
@@ -450,8 +565,8 @@ export function GameScreen({
               .join(' ')}
             data-drop-zone="discard"
             onPointerDown={(e) => {
-              // Atma hedefiyken yerden alma başlatma — sadece canDraw iken
-              if (!myTurn || !canDraw || !discardTop) return;
+              // Yerden alma: yalnızca o taşla açılış/per mümkünse
+              if (!myTurn || !canTakeDiscard || !discardTop) return;
               if (e.button !== 0) return;
               e.preventDefault();
               begin({
@@ -464,7 +579,7 @@ export function GameScreen({
               });
             }}
             role="button"
-            tabIndex={canDraw && discardTop ? 0 : -1}
+            tabIndex={canTakeDiscard && discardTop ? 0 : -1}
             aria-label="Yerden sürükleyerek al veya buraya at"
           >
             <span className="pile__label">Yer</span>
@@ -483,11 +598,13 @@ export function GameScreen({
             <small>
               {drag?.source === 'hand' && canDiscard
                 ? 'Bırak = at'
-                : canDraw && discardTop
-                  ? 'Eline sürükle'
-                  : canDiscard
-                    ? 'Buraya sürükle'
-                    : ' '}
+                : canTakeDiscard && discardTop
+                  ? 'Eline sürükle (açılış/per)'
+                  : canDraw && discardTop
+                    ? 'Bu taşla açılamaz'
+                    : canDiscard
+                      ? 'Buraya sürükle'
+                      : ' '}
             </small>
           </div>
         </div>
@@ -626,6 +743,41 @@ export function GameScreen({
           >
             At
           </button>
+          <button
+            type="button"
+            className="tool-btn tool-btn--ghost"
+            title="Seçili taşları cebe gizle (hile — yakalanırsan reklam + istakaya dönüş)"
+            disabled={!playing || state.selectedIds.length === 0 || !!ad}
+            onClick={() => {
+              if (netSend) {
+                netSend({ kind: 'pocket', tileIds: [...state.selectedIds] });
+                return;
+              }
+              apply((s) => pocketSelectedTiles(s));
+            }}
+          >
+            Cebe at
+          </button>
+          <button
+            type="button"
+            className="tool-btn"
+            title="Cebindeki tüm taşları istakaya geri al"
+            disabled={
+              !playing || !(me?.pocket?.length) || !!ad
+            }
+            onClick={() => {
+              if (netSend) {
+                netSend({ kind: 'unpocket' });
+                return;
+              }
+              apply((s) => unpocketTiles(s));
+            }}
+          >
+            Cepten çıkar
+            {(me?.pocket?.length ?? 0) > 0
+              ? ` (${me!.pocket!.length})`
+              : ''}
+          </button>
           <span className="rack__hint">
             {myTurn
               ? canDraw
@@ -645,6 +797,33 @@ export function GameScreen({
               ` · Ek per ~${hint}`}
           </span>
         </div>
+
+        {(me?.pocket?.length ?? 0) > 0 && (
+          <div className="pocket-tray" aria-label="Cep">
+            <span className="pocket-tray__label">Cep</span>
+            <div className="pocket-tray__tiles">
+              {me!.pocket!.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className="pocket-tray__btn"
+                  title="İstakaya geri al"
+                  disabled={!!ad}
+                  onClick={() => {
+                    if (netSend) {
+                      netSend({ kind: 'unpocket', tileIds: [t.id] });
+                      return;
+                    }
+                    apply((s) => unpocketTiles(s, [t.id]));
+                  }}
+                >
+                  <TileView tile={t} okey={state.okey} small staticFace />
+                </button>
+              ))}
+            </div>
+            <span className="pocket-tray__hint">Taşa dokun = çıkar</span>
+          </div>
+        )}
 
         <HandRack
           slots={state.rackSlots}
@@ -681,6 +860,15 @@ export function GameScreen({
       )}
 
       <RulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} />
+
+      {ad && (
+        <AdOverlay
+          title={ad.title}
+          subtitle={ad.subtitle}
+          seconds={ad.seconds}
+          onDone={() => setAd(null)}
+        />
+      )}
     </div>
   );
 }

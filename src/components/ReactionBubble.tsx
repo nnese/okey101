@@ -5,7 +5,7 @@ interface Props {
   animKey: number | string;
 }
 
-/** Oyuncu üzerinde 3 sn görünen masa tepkisi (emoji veya meme). */
+/** Oyuncu üzerinde 3 sn görünen masa tepkisi (emoji veya mim görseli). */
 export function ReactionBubble({ emoji, animKey }: Props) {
   const meme = isMemePayload(emoji) ? findMeme(emoji) : undefined;
 

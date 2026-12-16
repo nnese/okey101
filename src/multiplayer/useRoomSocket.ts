@@ -46,6 +46,17 @@ export interface RoomSession {
   ) => void;
   sendReaction: (emoji: string) => void;
   sendChat: (text: string) => void;
+  sendWatchAd: (
+    seat: number,
+    reason: 'cheat_caught' | 'false_report',
+    seconds?: number,
+  ) => void;
+  lastWatchAd: {
+    seat: number;
+    reason: 'cheat_caught' | 'false_report';
+    seconds: number;
+    key: number;
+  } | null;
   disconnect: () => void;
   clearError: () => void;
 }
@@ -77,6 +88,13 @@ export function useRoomSocket(): RoomSession {
     key: number;
   } | null>(null);
   const reactionKey = useRef(0);
+  const watchAdKey = useRef(0);
+  const [lastWatchAd, setLastWatchAd] = useState<{
+    seat: number;
+    reason: 'cheat_caught' | 'false_report';
+    seconds: number;
+    key: number;
+  } | null>(null);
   const [chatMessages, setChatMessages] = useState<
     {
       id: string;
@@ -174,6 +192,15 @@ export function useRoomSocket(): RoomSession {
                 },
               ].slice(-80),
             );
+            break;
+          case 'watch_ad':
+            watchAdKey.current += 1;
+            setLastWatchAd({
+              seat: data.seat,
+              reason: data.reason,
+              seconds: data.seconds ?? 3,
+              key: watchAdKey.current,
+            });
             break;
           case 'error':
             setError(data.message);
@@ -277,6 +304,15 @@ export function useRoomSocket(): RoomSession {
     [send],
   );
 
+  const sendWatchAd = useCallback(
+    (
+      seat: number,
+      reason: 'cheat_caught' | 'false_report',
+      seconds = 3,
+    ) => send({ type: 'watch_ad', seat, reason, seconds }),
+    [send],
+  );
+
   const disconnect = useCallback(() => {
     intentionalClose.current = true;
     wsRef.current?.close();
@@ -321,6 +357,8 @@ export function useRoomSocket(): RoomSession {
     broadcastStates,
     sendReaction,
     sendChat,
+    sendWatchAd,
+    lastWatchAd,
     disconnect,
     clearError: () => setError(null),
   };

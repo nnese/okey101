@@ -129,7 +129,7 @@ export function stripPrivateHands(
   view: GameState,
   _localSeat: number,
 ): GameState {
-  // View already only exposes local hand at 0; hide others' hands for network safety
+  // Rakip elleri kapalı; cep içeriği gizlenir ama istaka slotları (arka yüz) görünür
   return {
     ...view,
     players: view.players.map((p, i) =>
@@ -137,13 +137,17 @@ export function stripPrivateHands(
         ? p
         : {
             ...p,
-            hand: p.hand.map((t) => ({
+            hand: p.hand.map((t, ti) => ({
               ...t,
               color: 'joker' as const,
               number: 0,
               isJoker: true,
-              id: `hidden-${p.id}-${t.id}`,
+              id: `hidden-${p.id}-${ti}`,
             })),
+            pocket: [],
+            rackSlots: (p.rackSlots ?? []).map((id, si) =>
+              id ? `slot-${p.id}-${si}` : null,
+            ),
           },
     ),
     stock: view.stock.map((t, i) => ({

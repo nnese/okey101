@@ -1,5 +1,6 @@
 import {
   canOpen,
+  canTakeDiscardTile,
   findBestMelds,
   isValidMeld,
   meldPoints,
@@ -100,23 +101,30 @@ export function aiShouldTakeDiscard(
   if (!top) return false;
 
   const player = state.players[playerIndex];
+
+  // Yerden ancak o taşla açılış / ek per mümkünse
+  if (
+    !canTakeDiscardTile(player.hand, player.hasOpened, top, state.okey)
+  ) {
+    return false;
+  }
+
   const withTile = [...player.hand, top];
   const before = findBestMelds(player.hand, state.okey);
   const after = findBestMelds(withTile, state.okey);
 
   if (!player.hasOpened) {
-    const openAfter = canOpen(withTile, state.okey);
-    const openBefore = canOpen(player.hand, state.okey);
-    if (openAfter && !openBefore) return true;
-    if (openAfter && openAfter.points > (openBefore?.points ?? 0) + 5) return true;
+    // Kural zaten 101 açılışı doğruladı — genelde al
+    if (difficulty === 'easy' && Math.random() < 0.2) return false;
+    return true;
   }
 
   const gain = after.points - before.points;
   const leftoverGain = before.leftover.length - after.leftover.length;
 
-  if (difficulty === 'easy') return gain >= 20 && Math.random() > 0.4;
-  if (difficulty === 'hard') return gain >= 8 || leftoverGain >= 2;
-  return gain >= 12 || leftoverGain >= 2;
+  if (difficulty === 'easy') return gain >= 8 && Math.random() > 0.3;
+  if (difficulty === 'hard') return true;
+  return gain >= 4 || leftoverGain >= 1;
 }
 
 export function aiTryOpen(
@@ -176,4 +184,27 @@ export function evaluateSelection(
     points: meldPoints(selected, okey),
     kind: 'Geçerli per',
   };
+}
+
+/**
+ * AI cep hilesi: atmaya aday “işe yaramaz” taşlardan 1–2 tanesini seç.
+ * Elde en az keepMin taş bırakır.
+ */
+export function aiPickPocketTiles(
+  state: GameState,
+  playerIndex: number,
+  keepMin = 15,
+): Tile[] {
+  const player = state.players[playerIndex];
+  if (!player || player.isHuman) return [];
+  const hand = player.hand;
+  if (hand.length <= keepMin) return [];
+
+  const ranked = [...hand].sort(
+    (a, b) => discardScore(a, hand, state) - discardScore(b, hand, state),
+  );
+  const maxTake = Math.min(2, hand.length - keepMin);
+  if (maxTake <= 0) return [];
+  const n = Math.random() < 0.55 ? 1 : maxTake;
+  return ranked.slice(0, n);
 }
