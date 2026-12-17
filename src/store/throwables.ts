@@ -33,8 +33,11 @@ export function findThrowable(id: string): Throwable | undefined {
 export const DAILY_FREE_THROWS = 1;
 const AD_BASE_SECONDS = 5;
 const AD_STEP_SECONDS = 3;
+const AD_MAX_SECONDS = 10;
 
 const STORAGE_KEY = 'masa13-throws';
+/** Artırılınca herkesin kayıtlı hakları sıfırlanır. */
+const USAGE_VERSION = 2;
 const CHANGE_EVENT = 'masa13-throws-change';
 
 export interface ThrowUsage {
@@ -67,7 +70,8 @@ export function loadThrowUsage(): ThrowUsage {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<ThrowUsage>;
+      const parsed = JSON.parse(raw) as Partial<ThrowUsage> & { v?: number };
+      if (parsed.v !== USAGE_VERSION) return { day, used: 0, welcomed: false, tried: [] };
       const welcomed = !!parsed.welcomed;
       const tried = Array.isArray(parsed.tried)
         ? parsed.tried.filter((x): x is string => typeof x === 'string')
@@ -83,7 +87,7 @@ export function loadThrowUsage(): ThrowUsage {
 
 function saveThrowUsage(u: ThrowUsage) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(u));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...u, v: USAGE_VERSION }));
   } catch {
     /* ignore */
   }
@@ -92,14 +96,14 @@ function saveThrowUsage(u: ThrowUsage) {
 
 /**
  * Günlük bedel (ürünün ilk atışı hariç):
- * günün ilk hakkı ücretsiz; sonra 5 sn, 8 sn, 11 sn… reklam.
+ * günün ilk hakkı ücretsiz; sonra 5 sn, 8 sn, ardından hep 10 sn reklam.
  */
 export function nextThrowCost(u: ThrowUsage): ThrowCost {
   if (u.used < DAILY_FREE_THROWS) return { free: true, adSeconds: 0, firstTime: false };
   const paidIndex = u.used - DAILY_FREE_THROWS;
   return {
     free: false,
-    adSeconds: AD_BASE_SECONDS + AD_STEP_SECONDS * paidIndex,
+    adSeconds: Math.min(AD_MAX_SECONDS, AD_BASE_SECONDS + AD_STEP_SECONDS * paidIndex),
     firstTime: false,
   };
 }

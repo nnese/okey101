@@ -98,7 +98,7 @@ export function StoreModal({ open, onClose }: Props) {
               <li>Ayrıca her gün 1 fırlatma ücretsiz (tüm ürünler ortak).</li>
               <li>
                 Aynı gün tekrar fırlatmak için reklam: 2. fırlatma 5 sn, 3. 8 sn,
-                4. 11 sn… her seferinde 3 sn artar.
+                sonrasında her fırlatma 10 sn.
               </li>
               <li>Hak her gece yarısı yenilenir.</li>
               <li>
