@@ -722,12 +722,19 @@ export function GameScreen({
           </span>
         </div>
         <div className="table__scores">
+          <span
+            className="table__scores-label"
+            title="Toplam ceza puanı — düşük olan iyidir, 505'e ilk ulaşan kaybeder"
+          >
+            Ceza
+          </span>
           {state.players.map((p) => (
             <span
               key={p.id}
               className={`score-pill ${p.id === 0 ? 'is-you' : ''} ${
                 state.currentPlayer === p.id ? 'is-turn' : ''
               }`}
+              title={`${p.name}: toplam ${p.score} ceza puanı (505'e ulaşan kaybeder)`}
             >
               {p.name}
               <b>{p.score}</b>

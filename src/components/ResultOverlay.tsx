@@ -116,13 +116,19 @@ export function ResultOverlay({ state, onNextRound, onNewGame }: Props) {
                 <span className="overlay__rank">{i + 1}.</span>
                 <strong>{p.name}</strong>
                 <span>
-                  {p.score} puan
-                  {pen > 0 ? ` (+${pen})` : ''}
+                  {p.score} ceza
+                  <small className="overlay__round-pen">
+                    {` (bu tur +${pen})`}
+                  </small>
                 </span>
               </li>
             );
           })}
         </ul>
+        <p className="overlay__score-note">
+          Puanlar ceza puanıdır: düşük olan iyidir. Toplamı 505’e ilk ulaşan
+          kaybeder, en düşük cezalı oyuncu kazanır.
+        </p>
 
         {isGameOver ? (
           <button type="button" className="menu__cta" onClick={onNewGame}>

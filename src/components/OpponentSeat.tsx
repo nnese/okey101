@@ -86,8 +86,8 @@ export function OpponentSeat({
             <span className="seat__type">{player.persona.title}</span>
           </div>
           <div className="seat__stats">
-            <span className="seat__stat" title="Toplam puan">
-              <em>Puan</em> {player.score}
+            <span className="seat__stat" title="Toplam ceza puanı — düşük olan iyidir">
+              <em>Ceza</em> {player.score}
             </span>
             <span
               className={`seat__badge ${revealing ? 'is-open' : player.hasOpened ? 'is-open' : ''}`}

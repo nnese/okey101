@@ -74,8 +74,11 @@ export function OpenedBoards({
                   <strong>{p.name}</strong>
                   <span>{p.isHuman ? 'Senin elin' : p.persona.title}</span>
                 </div>
-                <span className="opened__points" title="Açık perlerin toplam puanı">
-                  {total} puan
+                <span
+                  className="opened__points"
+                  title="Açtığı perlerin toplam değeri (ceza değil)"
+                >
+                  Per {total}
                 </span>
               </header>
               <div className="opened__melds">
@@ -133,7 +136,7 @@ export function OpenedBoards({
                           />
                         ))}
                       </button>
-                      <span className="opened__meld-pts" title="Bu perin puanı">
+                      <span className="opened__meld-pts" title="Bu perin değeri (ceza değil)">
                         {pts}
                       </span>
                       {canTake && (
