@@ -130,9 +130,9 @@ function makePlayers(
   });
 }
 
-/** Cehteki taşlar da ceza puanına girer. */
+/** Yakalanmadan cepte kalan taşlar ceza puanına girmez. */
 export function scoringHand(p: PlayerState): Tile[] {
-  return [...p.hand, ...(p.pocket ?? [])];
+  return p.hand;
 }
 
 function syncPlayer0Rack(
