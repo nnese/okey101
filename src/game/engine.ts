@@ -882,7 +882,9 @@ export function listAttachTargets(
   if (needsDraw(state)) return [];
   const id = tileId ?? (state.selectedIds.length === 1 ? state.selectedIds[0] : null);
   if (!id) return [];
-  const tile = state.players[0].hand.find((t) => t.id === id);
+  const me = state.players[0];
+  const tile =
+    me.hand.find((t) => t.id === id) ?? (me.pocket ?? []).find((t) => t.id === id);
   if (!tile) return [];
   const out: BoardTarget[] = [];
   for (const p of state.players) {
@@ -943,6 +945,19 @@ export function listAttachableTileIds(state: GameState): string[] {
   return ids;
 }
 
+/** Cepte olup masaya işlenebilecek taş id’leri. */
+export function listAttachablePocketIds(state: GameState): string[] {
+  if (state.currentPlayer !== 0 || !state.players[0]?.hasOpened) return [];
+  if (needsDraw(state)) return [];
+  return (state.players[0].pocket ?? [])
+    .filter((tile) =>
+      state.players.some(
+        (p) => p.hasOpened && p.board.some((m) => tryAttachTile(m, tile, state.okey)),
+      ),
+    )
+    .map((t) => t.id);
+}
+
 /** Okey alınabilecek taş id’leri. */
 export function listOkeyTakeTileIds(state: GameState): string[] {
   if (state.currentPlayer !== 0 || !state.players[0]?.hasOpened) return [];
@@ -995,22 +1010,14 @@ function aiPlayBoardActions(state: GameState, idx: number): GameState {
         s = {
           ...s,
           players: s.players.map((pl) => {
+            let q = pl;
             if (pl.id === idx) {
-              return {
-                ...pl,
-                hand: [
-                  ...pl.hand.filter((t) => t.id !== rep.id),
-                  result.taken,
-                ],
-              };
+              q = { ...q, hand: [...q.hand.filter((t) => t.id !== rep.id), result.taken] };
             }
             if (pl.id === p.id) {
-              const board = pl.board.map((m, i) =>
-                i === mi ? result.nextMeld : m,
-              );
-              return { ...pl, board };
+              q = { ...q, board: q.board.map((m, i) => (i === mi ? result.nextMeld : m)) };
             }
-            return pl;
+            return q;
           }),
           rackSlots:
             idx === 0
@@ -1039,19 +1046,14 @@ function aiPlayBoardActions(state: GameState, idx: number): GameState {
           s = {
             ...s,
             players: s.players.map((pl) => {
+              let q = pl;
               if (pl.id === idx) {
-                return {
-                  ...pl,
-                  hand: pl.hand.filter((t) => t.id !== tile.id),
-                };
+                q = { ...q, hand: q.hand.filter((t) => t.id !== tile.id) };
               }
               if (pl.id === p.id) {
-                const board = pl.board.map((m, i) =>
-                  i === mi ? nextMeld : m,
-                );
-                return { ...pl, board };
+                q = { ...q, board: q.board.map((m, i) => (i === mi ? nextMeld : m)) };
               }
-              return pl;
+              return q;
             }),
             rackSlots:
               idx === 0
@@ -1096,14 +1098,14 @@ export function attachTileToMeld(
   }
 
   const players = state.players.map((p) => {
+    let q = p;
     if (p.id === 0) {
-      return { ...p, hand: p.hand.filter((t) => t.id !== tileId) };
+      q = { ...q, hand: q.hand.filter((t) => t.id !== tileId) };
     }
     if (p.id === ownerId) {
-      const board = p.board.map((m, i) => (i === meldIndex ? nextMeld : m));
-      return { ...p, board };
+      q = { ...q, board: q.board.map((m, i) => (i === meldIndex ? nextMeld : m)) };
     }
-    return p;
+    return q;
   });
 
   const next: GameState = {
@@ -1119,6 +1121,44 @@ export function attachTileToMeld(
     return finishRound(next, 0);
   }
   return next;
+}
+
+/** Cepteki taşı doğrudan pere işle. */
+export function attachPocketTileToMeld(
+  state: GameState,
+  tileId: string,
+  ownerId: number,
+  meldIndex: number,
+): GameState {
+  const me = state.players[0];
+  const tile = (me?.pocket ?? []).find((t) => t.id === tileId);
+  if (!me || !tile) return state;
+  const moved: GameState = {
+    ...state,
+    players: state.players.map((p) =>
+      p.id === 0
+        ? { ...p, hand: [...p.hand, tile], pocket: p.pocket.filter((t) => t.id !== tileId) }
+        : p,
+    ),
+  };
+  const next = attachTileToMeld(moved, tileId, ownerId, meldIndex);
+  if (next.players[0]?.hand.some((t) => t.id === tileId)) {
+    return { ...state, message: next.message };
+  }
+  return next;
+}
+
+/** Cepteki taşı istakada istenen yuvaya geri koy. */
+export function unpocketTileToSlot(
+  state: GameState,
+  tileId: string,
+  slotIndex: number,
+): GameState {
+  const back = unpocketTiles(state, [tileId]);
+  if (back === state || slotIndex < 0) return back;
+  const from = back.rackSlots.indexOf(tileId);
+  if (from < 0 || from === slotIndex) return back;
+  return { ...reorderHand(back, from, slotIndex), message: back.message };
 }
 
 /** Eldeki herhangi bir taşın işlenebileceği tüm perler (önizleme). */
@@ -1218,19 +1258,14 @@ export function takeOkeyFromBoard(
   }
 
   const players = state.players.map((p) => {
+    let q = p;
     if (p.id === 0) {
-      return {
-        ...p,
-        hand: [...p.hand.filter((t) => t.id !== tile.id), result.taken],
-      };
+      q = { ...q, hand: [...q.hand.filter((t) => t.id !== tile.id), result.taken] };
     }
     if (p.id === ownerId) {
-      const board = p.board.map((m, i) =>
-        i === meldIndex ? result.nextMeld : m,
-      );
-      return { ...p, board };
+      q = { ...q, board: q.board.map((m, i) => (i === meldIndex ? result.nextMeld : m)) };
     }
-    return p;
+    return q;
   });
 
   return {

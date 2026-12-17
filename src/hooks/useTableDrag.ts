@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Tile } from '../game/types';
 
-export type DragSource = 'hand' | 'stock' | 'discard';
+export type DragSource = 'hand' | 'stock' | 'discard' | 'pocket';
 export type DropZone = 'hand' | 'discard' | 'stock' | 'meld' | null;
 
 export interface ActiveDrag {
@@ -90,6 +90,14 @@ export function useTableDrag(opts: {
   onDrawStock: (slotIndex?: number) => void;
   onDrawDiscard: (slotIndex?: number) => void;
   onAttachToMeld: (tileId: string, ownerId: number, meldIndex: number) => void;
+  onAttachPocket?: (tileId: string, ownerId: number, meldIndex: number) => void;
+  onUnpocketTo?: (tileId: string, slotIndex: number) => void;
+  /** Bırakılan noktaya en yakın, taşın işlenebileceği per */
+  resolveMeld?: (
+    tileId: string,
+    x: number,
+    y: number,
+  ) => { ownerId: number; meldIndex: number } | null;
 }): TableDragHandlers {
   const [drag, setDrag] = useState<ActiveDrag | null>(null);
   const optsRef = useRef(opts);
@@ -105,6 +113,26 @@ export function useTableDrag(opts: {
     pointerId: number;
   } | null>(null);
 
+  const resolveDrop = useCallback(
+    (d: { source: DragSource; tile: Tile | null }, x: number, y: number) => {
+      const info = dropInfoFromPoint(x, y);
+      const o = optsRef.current;
+      if (
+        (d.source === 'hand' || d.source === 'pocket') &&
+        d.tile &&
+        o.canAttach &&
+        o.resolveMeld &&
+        (info.over === 'meld' || info.over === null)
+      ) {
+        const near = o.resolveMeld(d.tile.id, x, y);
+        if (near) return { over: 'meld' as DropZone, meldOwnerId: near.ownerId, meldIndex: near.meldIndex };
+        if (info.over === 'meld') return { over: null as DropZone, meldOwnerId: null, meldIndex: null };
+      }
+      return info;
+    },
+    [],
+  );
+
   const finish = useCallback((clientX: number, clientY: number) => {
     const d = session.current;
     session.current = null;
@@ -112,13 +140,23 @@ export function useTableDrag(opts: {
     if (!d) return;
 
     const o = optsRef.current;
-    const { over, meldOwnerId, meldIndex } = dropInfoFromPoint(clientX, clientY);
+    const { over, meldOwnerId, meldIndex } = resolveDrop(d, clientX, clientY);
     const slotIdx = slotIndexFromPoint(clientX, clientY);
 
     if (!d.active) {
       if (d.source === 'hand' && d.tile) o.onSelectHand(d.tile.id);
+      else if (d.source === 'pocket' && d.tile) o.onUnpocketTo?.(d.tile.id, -1);
       else if (d.source === 'stock' && o.canDraw) o.onDrawStock();
       else if (d.source === 'discard' && o.canDraw) o.onDrawDiscard();
+      return;
+    }
+
+    if (d.source === 'pocket' && d.tile) {
+      if (over === 'meld' && o.canAttach && meldOwnerId != null && meldIndex != null) {
+        o.onAttachPocket?.(d.tile.id, meldOwnerId, meldIndex);
+        return;
+      }
+      if (over === 'hand' && slotIdx !== null) o.onUnpocketTo?.(d.tile.id, slotIdx);
       return;
     }
 
@@ -152,7 +190,7 @@ export function useTableDrag(opts: {
     if (d.source === 'discard' && over === 'hand' && o.canDraw) {
       o.onDrawDiscard(slotIdx ?? undefined);
     }
-  }, []);
+  }, [resolveDrop]);
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
@@ -163,10 +201,7 @@ export function useTableDrag(opts: {
       if (!d.active && dist >= THRESHOLD) d.active = true;
       if (!d.active) return;
 
-      const { over, meldOwnerId, meldIndex } = dropInfoFromPoint(
-        e.clientX,
-        e.clientY,
-      );
+      const { over, meldOwnerId, meldIndex } = resolveDrop(d, e.clientX, e.clientY);
       const handOverIndex =
         over === 'hand' ? slotIndexFromPoint(e.clientX, e.clientY) : null;
 
@@ -206,11 +241,11 @@ export function useTableDrag(opts: {
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onCancel);
     };
-  }, [finish]);
+  }, [finish, resolveDrop]);
 
   const begin = useCallback((args: StartArgs) => {
     const o = optsRef.current;
-    if (args.source === 'hand' && !o.canArrange) return;
+    if ((args.source === 'hand' || args.source === 'pocket') && !o.canArrange) return;
     if (args.source === 'stock' && !o.canDraw) return;
     if (args.source === 'discard' && !o.canDraw) return;
 

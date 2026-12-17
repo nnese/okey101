@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { BoardTarget } from '../game/engine';
 import { meldPoints, normalizeMeld } from '../game/melds';
 import type { GameState, PlayerState, Tile } from '../game/types';
@@ -39,6 +40,14 @@ export function OpenedBoards({
   onAttach,
   onTakeOkey,
 }: Props) {
+  const rootRef = useRef<HTMLElement>(null);
+  const flashKey = flashTileIds.join(',');
+  useEffect(() => {
+    if (!flashKey) return;
+    const el = rootRef.current?.querySelector('.tile--just-attached');
+    el?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  }, [flashKey]);
+
   const opened = players.filter((p) => p.hasOpened && p.board.length > 0);
   if (opened.length === 0) return null;
 
@@ -46,7 +55,7 @@ export function OpenedBoards({
   const hasAttachMode = attachTargets.length > 0;
 
   return (
-    <section className="opened" aria-label="Açık eller">
+    <section className="opened" aria-label="Açık eller" ref={rootRef}>
       <span className="opened__title">
         Açık eller
         {hasAttachMode ? ' · seçili taşı yeşil pere işle (isteğe bağlı)' : ''}

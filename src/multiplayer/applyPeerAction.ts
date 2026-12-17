@@ -1,4 +1,6 @@
 import {
+  attachPocketTileToMeld,
+  unpocketTileToSlot,
   attachSelectedToMeld,
   attachTileToMeld,
   autoSortHand,
@@ -103,6 +105,17 @@ export function applyPeerAction(
       break;
     case 'unpocket':
       nextLocal = unpocketTiles(local, action.tileIds);
+      break;
+    case 'unpocketTo':
+      nextLocal = unpocketTileToSlot(local, action.tileId, action.slotIndex);
+      break;
+    case 'attachPocket':
+      nextLocal = attachPocketTileToMeld(
+        local,
+        action.tileId,
+        action.ownerId,
+        action.meldIndex,
+      );
       break;
     default:
       break;

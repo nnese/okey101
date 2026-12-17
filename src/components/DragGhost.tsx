@@ -11,12 +11,11 @@ export function DragGhost({ drag, okey }: Props) {
   return (
     <div
       className={`tile-ghost ${
-        drag.over === 'discard' && drag.source === 'hand'
+        (drag.over === 'discard' && drag.source === 'hand') ||
+        drag.over === 'meld' ||
+        (drag.over === 'hand' && drag.source !== 'hand')
           ? 'tile-ghost--valid'
-          : drag.over === 'hand' &&
-              (drag.source === 'stock' || drag.source === 'discard')
-            ? 'tile-ghost--valid'
-            : ''
+          : ''
       }`}
       style={{ left: drag.x, top: drag.y }}
       aria-hidden

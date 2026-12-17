@@ -52,8 +52,7 @@ export function HandRack({
             const index = row * RACK_COLS + col;
             const id = slots[index] ?? null;
             const tile = id ? tilesById.get(id) ?? null : null;
-            const isHot =
-              drag?.source === 'hand' && drag.handOverIndex === index;
+            const isHot = drag?.over === 'hand' && drag.handOverIndex === index;
 
             return (
               <div

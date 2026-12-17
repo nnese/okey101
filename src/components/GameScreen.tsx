@@ -20,6 +20,9 @@ import {
   reorderHand,
   reportCheat,
   unpocketTiles,
+  unpocketTileToSlot,
+  attachPocketTileToMeld,
+  listAttachablePocketIds,
   sortHandPairs,
   sortHandRuns,
   takeOkeyFromBoard,
@@ -52,6 +55,8 @@ import { TileView } from './TileView';
 import { TurnTimer } from './TurnTimer';
 
 const REACTION_MS = 3000;
+/** Pere tam denk gelmeyen bırakmalarda en yakın uygun pere yapışma mesafesi */
+const MELD_SNAP_PX = 56;
 
 /** Koltukların ekrandaki yönü: 0 alt, 1 sol, 2 üst, 3 sağ */
 const SEAT_VEC = [
@@ -376,23 +381,33 @@ export function GameScreen({
 
   const apply = useCallback(
     (fn: (prev: GameState) => GameState) => {
-      onChange((prev) => {
-        const before = prev.lastAction;
-        const next = fn(prev);
-        if (
-          next.lastAction !== before &&
-          typeof next.lastAction === 'string' &&
-          next.lastAction.startsWith('attach:')
-        ) {
-          const id = next.lastAction.slice('attach:'.length);
-          setFlashTileIds([id]);
-          window.setTimeout(() => setFlashTileIds([]), 1600);
-        }
-        return next;
-      });
+      onChange((prev) => fn(prev));
     },
     [onChange],
   );
+
+  // Mevcut perlere yeni eklenen taşlar (kim işlerse işlesin) parlasın
+  const prevMeldIds = useRef<Map<string, Set<string>>>(new Map());
+  const flashTimer = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const now = new Map<string, Set<string>>();
+    const added: string[] = [];
+    for (const p of state.players) {
+      p.board.forEach((meld, i) => {
+        const key = `${p.id}:${i}`;
+        const ids = new Set(meld.map((t) => t.id));
+        now.set(key, ids);
+        const before = prevMeldIds.current.get(key);
+        if (!before) return;
+        for (const id of ids) if (!before.has(id)) added.push(id);
+      });
+    }
+    prevMeldIds.current = now;
+    if (added.length === 0 || added.length > 3) return;
+    setFlashTileIds(added);
+    window.clearTimeout(flashTimer.current);
+    flashTimer.current = window.setTimeout(() => setFlashTileIds([]), 1800);
+  }, [state.players]);
 
   const [reactions, setReactions] = useState<
     Record<number, SeatReaction | undefined>
@@ -527,6 +542,40 @@ export function GameScreen({
       }
       apply((s) => attachTileToMeld(s, tileId, ownerId, meldIndex));
     },
+    onAttachPocket: (tileId, ownerId, meldIndex) => {
+      if (netSend) {
+        netSend({ kind: 'attachPocket', tileId, ownerId, meldIndex });
+        return;
+      }
+      apply((s) => attachPocketTileToMeld(s, tileId, ownerId, meldIndex));
+    },
+    onUnpocketTo: (tileId, slotIndex) => {
+      if (netSend) {
+        if (slotIndex < 0) netSend({ kind: 'unpocket', tileIds: [tileId] });
+        else netSend({ kind: 'unpocketTo', tileId, slotIndex });
+        return;
+      }
+      apply((s) => unpocketTileToSlot(s, tileId, slotIndex));
+    },
+    resolveMeld: (tileId, x, y) => {
+      let best: { ownerId: number; meldIndex: number } | null = null;
+      let bestDist = MELD_SNAP_PX;
+      for (const t of listAttachTargets(state, tileId)) {
+        const el = document.querySelector(
+          `.opened__meld[data-meld-owner="${t.ownerId}"][data-meld-index="${t.meldIndex}"]`,
+        );
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        const dx = Math.max(r.left - x, 0, x - r.right);
+        const dy = Math.max(r.top - y, 0, y - r.bottom);
+        const dist = Math.hypot(dx, dy);
+        if (dist <= bestDist) {
+          bestDist = dist;
+          best = t;
+        }
+      }
+      return best;
+    },
   });
 
   useEffect(() => {
@@ -535,7 +584,10 @@ export function GameScreen({
   }, [externalReaction, showReaction]);
 
   const dragTileId =
-    drag?.source === 'hand' && drag.tile ? drag.tile.id : undefined;
+    (drag?.source === 'hand' || drag?.source === 'pocket') && drag.tile
+      ? drag.tile.id
+      : undefined;
+  const pocketPlayable = new Set(listAttachablePocketIds(state));
   const attachTargets = listAttachTargets(state, dragTileId);
   const dragOverMeld =
     drag?.over === 'meld' &&
@@ -1145,26 +1197,58 @@ export function GameScreen({
           <div className="pocket-tray" aria-label="Cep">
             <span className="pocket-tray__label">Cep</span>
             <div className="pocket-tray__tiles">
-              {me!.pocket!.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  className="pocket-tray__btn"
-                  title="İstakaya geri al"
-                  disabled={!!ad}
-                  onClick={() => {
-                    if (netSend) {
-                      netSend({ kind: 'unpocket', tileIds: [t.id] });
-                      return;
+              {me!.pocket!.map((t) => {
+                const canPlay = pocketPlayable.has(t.id);
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={[
+                      'pocket-tray__btn',
+                      canPlay ? 'is-playable' : '',
+                      drag?.source === 'pocket' && drag.tile?.id === t.id
+                        ? 'is-dragging'
+                        : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    title={
+                      canPlay
+                        ? 'Pere sürükle = işle · dokun = istakaya al'
+                        : 'İstakaya geri al (sürükleyip istediğin yuvaya da bırakabilirsin)'
                     }
-                    apply((s) => unpocketTiles(s, [t.id]));
-                  }}
-                >
-                  <TileView tile={t} okey={state.okey} small staticFace />
-                </button>
-              ))}
+                    disabled={!!ad}
+                    onPointerDown={(e) => {
+                      if (ad) return;
+                      begin({
+                        source: 'pocket',
+                        tile: t,
+                        clientX: e.clientX,
+                        clientY: e.clientY,
+                        pointerId: e.pointerId,
+                        target: e.currentTarget,
+                      });
+                    }}
+                    onClick={(e) => {
+                      if (e.detail !== 0) return;
+                      if (netSend) {
+                        netSend({ kind: 'unpocket', tileIds: [t.id] });
+                        return;
+                      }
+                      apply((s) => unpocketTiles(s, [t.id]));
+                    }}
+                  >
+                    <TileView tile={t} okey={state.okey} small staticFace />
+                    {canPlay && <span className="pocket-tray__badge">İşle</span>}
+                  </button>
+                );
+              })}
             </div>
-            <span className="pocket-tray__hint">Taşa dokun = çıkar</span>
+            <span className="pocket-tray__hint">
+              {pocketPlayable.size > 0
+                ? 'Yeşil taşı pere sürükle = işle · dokun = çıkar'
+                : 'Dokun = çıkar · sürükle = istediğin yuvaya'}
+            </span>
           </div>
         )}
 

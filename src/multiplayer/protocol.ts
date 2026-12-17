@@ -38,6 +38,8 @@ export type PeerAction =
   | { kind: 'syncRack'; rackSlots: (string | null)[]; selectedIds: string[] }
   | { kind: 'pocket'; tileIds: string[] }
   | { kind: 'unpocket'; tileIds?: string[] }
+  | { kind: 'unpocketTo'; tileId: string; slotIndex: number }
+  | { kind: 'attachPocket'; tileId: string; ownerId: number; meldIndex: number }
   | { kind: 'reportCheat'; targetSeat: number }
   | { kind: 'nextRound' }
   | { kind: 'newGame' };
