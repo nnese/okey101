@@ -32,6 +32,8 @@ import type { Difficulty, GameState, Persona, PlayerState, Tile } from './types'
 import { createDeck, shuffle, sortTiles } from './tiles';
 
 const ISLEK_PENALTY = 101;
+/** Tur sonunda eli açmamış oyuncunun sabit cezası (cep/istaka fark etmez). */
+const NOT_OPENED_PENALTY = 202;
 
 const PLAYER_ROSTER: { name: string; persona: Persona }[] = [
   {
@@ -131,9 +133,14 @@ function makePlayers(
   });
 }
 
-/** Yakalanmadan cepte kalan taşlar ceza puanına girmez. */
+/** Yakalanmadan cepte kalan taşlar ceza puanına girmez (açanlar için). */
 export function scoringHand(p: PlayerState): Tile[] {
   return p.hand;
+}
+
+function roundPenalty(p: PlayerState, okey: GameState['okey']): number {
+  if (!p.hasOpened) return NOT_OPENED_PENALTY;
+  return handPenalty(scoringHand(p), okey);
 }
 
 function syncPlayer0Rack(
@@ -553,7 +560,7 @@ function snapshotHands(state: GameState) {
     return {
       playerId: p.id,
       tiles,
-      penalty: handPenalty(tiles, state.okey),
+      penalty: roundPenalty(p, state.okey),
     };
   });
 }
@@ -562,7 +569,7 @@ function finishRound(state: GameState, winnerIndex: number): GameState {
   const revealedHands = snapshotHands(state);
   const players = state.players.map((p, i) => {
     if (i === winnerIndex) return { ...p, hand: [], pocket: [], rackSlots: emptyRack() };
-    const pen = handPenalty(scoringHand(p), state.okey);
+    const pen = roundPenalty(p, state.okey);
     return { ...p, score: p.score + pen, pocket: [] };
   });
 
@@ -593,9 +600,7 @@ function finishRound(state: GameState, winnerIndex: number): GameState {
 
 function endRoundDead(state: GameState): GameState {
   const revealedHands = snapshotHands(state);
-  const penalties = state.players.map((p) =>
-    handPenalty(scoringHand(p), state.okey),
-  );
+  const penalties = state.players.map((p) => roundPenalty(p, state.okey));
   const min = Math.min(...penalties);
   const winnerIndex = penalties.indexOf(min);
   const players = state.players.map((p, i) => ({

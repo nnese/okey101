@@ -78,6 +78,7 @@ export const RULE_SECTIONS: RuleSection[] = [
     paragraphs: [
       'Biri elini bitirince diğerlerinin elinde kalan taşlar puan yazar; en düşük puan kazanır.',
       'Gerçek okey elde kalırsa 101; ★ sahte okey okey yüz değeri kadar sayılır.',
+      'Tur bittiğinde elini hiç açamamış oyuncu sabit 202 ceza yazar — taşlarını cebe atmış olsa bile.',
       'İşlek taşı (masaya işlenebilir veya okeyin yerini alabilir) yana atmak +101 ceza yazar — açmamış olsan bile.',
       'Oyun 505 puana ulaşana kadar turlar devam eder.',
     ],
