@@ -40,6 +40,57 @@ export function sortByPairs(hand: Tile[]): Tile[] {
   return ordered;
 }
 
+/** Çift dizimi grupları: tekrar eden her sayı ayrı grup, tekler ve jokerler sonda. */
+export function groupByPairs(hand: Tile[]): Tile[][] {
+  const ordered = sortByPairs(hand);
+  const groups: Tile[][] = [];
+  const singles: Tile[] = [];
+  const jokers = ordered.filter((t) => t.isJoker);
+  const normals = ordered.filter((t) => !t.isJoker);
+  let i = 0;
+  while (i < normals.length) {
+    let j = i;
+    while (j < normals.length && normals[j].number === normals[i].number) j++;
+    const group = normals.slice(i, j);
+    if (group.length >= 2) groups.push(group);
+    else singles.push(...group);
+    i = j;
+  }
+  singles.sort((a, b) => a.number - b.number);
+  return [...groups, singles, jokers];
+}
+
+/** Seri dizimi grupları: her renkte ardışık 3+ taş ayrı grup, kalanlar renge göre. */
+export function groupByRuns(hand: Tile[]): Tile[][] {
+  const runs: Tile[][] = [];
+  const rest: Tile[][] = [];
+  for (const color of COLORS) {
+    const sorted = hand
+      .filter((t) => !t.isJoker && t.color === color)
+      .sort((a, b) => a.number - b.number);
+    const spare: Tile[] = [];
+    let chunk: Tile[] = [];
+    const flush = () => {
+      if (chunk.length >= 3) runs.push(chunk);
+      else spare.push(...chunk);
+      chunk = [];
+    };
+    for (const t of sorted) {
+      const last = chunk[chunk.length - 1];
+      if (!last || t.number === last.number + 1) chunk.push(t);
+      else if (t.number === last.number) spare.push(t);
+      else {
+        flush();
+        chunk.push(t);
+      }
+    }
+    flush();
+    spare.sort((a, b) => a.number - b.number);
+    rest.push(spare);
+  }
+  return [...runs, ...rest, hand.filter((t) => t.isJoker)];
+}
+
 /** Seri odaklı: renklere göre, her renkte sayı sırası. */
 export function sortByRuns(hand: Tile[]): Tile[] {
   const jokers = hand.filter((t) => t.isJoker);

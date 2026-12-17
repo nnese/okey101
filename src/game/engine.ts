@@ -21,11 +21,12 @@ import {
   emptyRack,
   handFromSlots,
   moveRackSlot,
+  packGroupsToRack,
   packHandToRack,
   placeIdInSlot,
   removeIdFromSlots,
 } from './rackSlots';
-import { sortByPairs, sortByRuns } from './sortHand';
+import { groupByPairs, groupByRuns } from './sortHand';
 import type { AvatarConfig } from '../avatar/avatar';
 import type { Difficulty, GameState, Persona, PlayerState, Tile } from './types';
 import { createDeck, shuffle, sortTiles } from './tiles';
@@ -491,42 +492,45 @@ export function openWithSelection(state: GameState): GameState {
 export function autoSortHand(state: GameState): GameState {
   if (!state.players[0]) return state;
   const best = findBestMelds(state.players[0].hand, state.okey);
-  const ordered = [...best.melds.flat(), ...best.leftover];
+  const groups = [...best.melds, ...groupByRuns(best.leftover)];
+  const ordered = groups.flat();
   const players = state.players.map((p, i) =>
     i === 0 ? { ...p, hand: ordered } : p,
   );
   return {
     ...state,
     players,
-    rackSlots: packHandToRack(ordered),
+    rackSlots: packGroupsToRack(groups),
     message: `Akıllı dizildi — tahmini per: ${best.points} puan`,
   };
 }
 
 export function sortHandPairs(state: GameState): GameState {
   if (!state.players[0]) return state;
-  const ordered = sortByPairs(state.players[0].hand);
+  const groups = groupByPairs(state.players[0].hand);
+  const ordered = groups.flat();
   const players = state.players.map((p, i) =>
     i === 0 ? { ...p, hand: ordered } : p,
   );
   return {
     ...state,
     players,
-    rackSlots: packHandToRack(ordered),
+    rackSlots: packGroupsToRack(groups),
     message: 'Çiftlere göre dizildi.',
   };
 }
 
 export function sortHandRuns(state: GameState): GameState {
   if (!state.players[0]) return state;
-  const ordered = sortByRuns(state.players[0].hand);
+  const groups = groupByRuns(state.players[0].hand);
+  const ordered = groups.flat();
   const players = state.players.map((p, i) =>
     i === 0 ? { ...p, hand: ordered } : p,
   );
   return {
     ...state,
     players,
-    rackSlots: packHandToRack(ordered),
+    rackSlots: packGroupsToRack(groups),
     message: 'Serilere göre dizildi.',
   };
 }

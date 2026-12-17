@@ -1,6 +1,7 @@
 import type { Tile } from './types';
 
-export const RACK_COLS = 15;
+/** styles.css --rack-cols ile aynı olmalı */
+export const RACK_COLS = 17;
 export const RACK_ROWS = 2;
 export const RACK_SIZE = RACK_COLS * RACK_ROWS;
 
@@ -22,6 +23,41 @@ export function packHandToRack(hand: Tile[]): (string | null)[] {
     slots[order[i++]] = tile.id;
   }
   return slots;
+}
+
+/**
+ * Grupları (per/çift/renk) alt satırdan başlayarak aralarında bir boş slotla diz.
+ * Grup satıra sığmıyorsa üst satıra geçer; hiç sığmazsa boşluksuz dizime düşer.
+ */
+export function packGroupsToRack(groups: Tile[][]): (string | null)[] {
+  const list = groups.filter((g) => g.length > 0);
+  const rows = [1, 0];
+
+  const attempt = (keepWhole: boolean): (string | null)[] | null => {
+    const slots = emptyRack();
+    let r = 0;
+    let col = 0;
+    for (const group of list) {
+      let start = col === 0 ? 0 : col + 1;
+      if (keepWhole && group.length <= RACK_COLS && start + group.length > RACK_COLS) {
+        r += 1;
+        start = 0;
+      }
+      col = start;
+      for (const tile of group) {
+        if (col >= RACK_COLS) {
+          r += 1;
+          col = 0;
+        }
+        if (r >= rows.length) return null;
+        slots[rows[r] * RACK_COLS + col] = tile.id;
+        col += 1;
+      }
+    }
+    return slots;
+  };
+
+  return attempt(true) ?? attempt(false) ?? packHandToRack(list.flat());
 }
 
 export function firstEmptySlot(slots: (string | null)[]): number {

@@ -22,16 +22,18 @@
   --page-pad-x: clamp(6px, 1.6vw, 14px);
   --tile-gap: clamp(2px, 0.4vw, 4px);
   /* Yan boşluk: istaka tam ekranı kaplamasın */
-  --rack-inset: clamp(16px, 5vw, 72px);
+  --rack-inset: clamp(6px, 3vw, 72px);
   --rack-chrome: 28px;
-  /* 15 taş + boşluklar, max ~36px — kompakt istaka */
+  /* rackSlots.ts RACK_COLS ile aynı olmalı */
+  --rack-cols: 17;
   --tile-w: clamp(
     18px,
     calc(
       (
           100vw - var(--page-pad-x) * 2 - var(--safe-left) - var(--safe-right) -
-            var(--rack-inset) * 2 - var(--rack-chrome) - 14 * var(--tile-gap)
-        ) / 15
+            var(--rack-inset) * 2 - var(--rack-chrome) -
+            (var(--rack-cols) - 1) * var(--tile-gap)
+        ) / var(--rack-cols)
     ),
     36px
   );
@@ -39,7 +41,9 @@
   --tile-h: calc(var(--tile-w) * 1.72);
   --tile-radius: clamp(3px, calc(var(--tile-w) * 0.1), 6px);
   --tile-font: clamp(0.62rem, calc(var(--tile-w) * 0.46), 1.2rem);
-  --rack-board-w: calc(15 * var(--tile-w) + 14 * var(--tile-gap));
+  --rack-board-w: calc(
+    var(--rack-cols) * var(--tile-w) + (var(--rack-cols) - 1) * var(--tile-gap)
+  );
   font-family: 'DM Sans', system-ui, sans-serif;
   color: var(--cream);
   background: var(--felt-deep);
@@ -1740,7 +1744,7 @@ button {
 
 .rack__row {
   display: grid;
-  grid-template-columns: repeat(15, var(--tile-w));
+  grid-template-columns: repeat(var(--rack-cols), var(--tile-w));
   gap: var(--tile-gap);
   width: var(--rack-board-w);
   max-width: 100%;
@@ -2789,7 +2793,7 @@ button.tile:disabled {
 
 .mini-rack__row {
   display: grid;
-  grid-template-columns: repeat(15, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--rack-cols), minmax(0, 1fr));
   gap: 1px;
 }
 
@@ -4364,11 +4368,13 @@ button.tile:disabled {
 /* Kisa yatay ekranda istaka taslari yukseklige gore de kuculur */
 @media (orientation: landscape) and (max-height: 500px) {
   .table {
-    --tile-w: clamp(20px, min(calc((100vw - 120px) / 15), calc((100dvh - 300px) / 3.44)), 36px);
+    --tile-w: clamp(20px, min(calc((100vw - 120px) / var(--rack-cols)), calc((100dvh - 300px) / 3.44)), 36px);
     --tile-h: calc(var(--tile-w) * 1.72);
     --tile-radius: clamp(3px, calc(var(--tile-w) * 0.1), 6px);
     --tile-font: clamp(0.62rem, calc(var(--tile-w) * 0.46), 1.2rem);
-    --rack-board-w: calc(15 * var(--tile-w) + 14 * var(--tile-gap));
+    --rack-board-w: calc(
+      var(--rack-cols) * var(--tile-w) + (var(--rack-cols) - 1) * var(--tile-gap)
+    );
   }
 
   .rack__tools {
@@ -4431,4 +4437,24 @@ button.tile:disabled {
 }
 .tile--just-attached {
   box-shadow: 0 0 0 2px #ffd54a, 0 0 14px rgba(255, 213, 74, 0.9);
+}
+/* Yatay kisa ekranda Siparis/Sohbet dikey: uzun istakanin ustune binmesin */
+@media (orientation: landscape) and (max-height: 500px) {
+  .chat__row {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .chat__row .chat__toggle {
+    padding: 6px 10px;
+    gap: 5px;
+    font-size: 0.74rem;
+  }
+}
+
+/* Dikey telefonda Siparis/Sohbet icin istakanin altinda yer ayir */
+@media (orientation: portrait) and (max-width: 700px) {
+  .table {
+    padding-bottom: calc(50px + env(safe-area-inset-bottom, 0px));
+  }
 }
