@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import type { Difficulty, TurnSeconds } from '../game/types';
+import { useMyAvatar } from '../avatar/avatar';
 import { useThrowUsage } from '../store/throwables';
+import { Avatar } from './Avatar';
+import { AvatarEditor } from './AvatarEditor';
 import { RulesModal } from './RulesModal';
 import { StoreModal } from './StoreModal';
 
@@ -37,7 +40,9 @@ export function MenuScreen({
 }: Props) {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [storeOpen, setStoreOpen] = useState(false);
+  const [avatarOpen, setAvatarOpen] = useState(false);
   const { usage, cost } = useThrowUsage();
+  const { avatar } = useMyAvatar();
 
   return (
     <div className="menu">
@@ -69,6 +74,23 @@ export function MenuScreen({
       </header>
 
       <div className="menu__panel">
+        <button
+          type="button"
+          className="menu__avatar-card"
+          onClick={() => setAvatarOpen(true)}
+        >
+          <span className="menu__avatar-portrait">
+            <Avatar config={avatar} size={64} mood="happy" />
+          </span>
+          <span className="menu__avatar-text">
+            <b>Karakterim</b>
+            <small>Saç, ten, gözlük, aksesuar… kendini tasarla</small>
+          </span>
+          <span className="menu__avatar-go" aria-hidden>
+            ✎
+          </span>
+        </button>
+
         <label className="menu__label" htmlFor="diff">
           Zorluk
         </label>
@@ -175,6 +197,7 @@ export function MenuScreen({
 
       <RulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} />
       <StoreModal open={storeOpen} onClose={() => setStoreOpen(false)} />
+      <AvatarEditor open={avatarOpen} onClose={() => setAvatarOpen(false)} />
     </div>
   );
 }

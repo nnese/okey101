@@ -1,3 +1,5 @@
+import type { AvatarConfig } from '../avatar/avatar';
+
 export type TileColor = 'yellow' | 'blue' | 'black' | 'red';
 
 export interface Tile {
@@ -23,6 +25,8 @@ export interface PlayerState {
   name: string;
   isHuman: boolean;
   persona: Persona;
+  /** Oyuncunun kendi tasarladığı karakter (yoksa hazır karakter) */
+  avatar?: AvatarConfig | null;
   hand: Tile[];
   hasOpened: boolean;
   board: Meld[];

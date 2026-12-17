@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { loadAvatar } from '../avatar/avatar';
 import type { GameState } from '../game/types';
 import type {
   ClientToServer,
@@ -269,7 +270,9 @@ export function useRoomSocket(): RoomSession {
 
   const createRoom = useCallback(
     (name: string) => {
-      whenOpen((ws) => ws.send(JSON.stringify({ type: 'create', name })));
+      whenOpen((ws) =>
+        ws.send(JSON.stringify({ type: 'create', name, avatar: loadAvatar() })),
+      );
     },
     [whenOpen],
   );
@@ -282,6 +285,7 @@ export function useRoomSocket(): RoomSession {
             type: 'join',
             code: roomCode.toUpperCase(),
             name,
+            avatar: loadAvatar(),
           }),
         ),
       );

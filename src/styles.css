@@ -998,8 +998,8 @@ button {
 
 .seat__portrait {
   position: relative;
-  width: 36px;
-  height: 36px;
+  width: 58px;
+  height: 58px;
   flex: 0 0 auto;
   color: var(--seat-accent);
 }
@@ -2596,7 +2596,7 @@ button.tile:disabled {
   }
 }
 
-/* �� Chat �� */
+/* �� Chat �� */
 .chat {
   position: fixed;
   z-index: 40;
@@ -2769,7 +2769,7 @@ button.tile:disabled {
   cursor: not-allowed;
 }
 
-/* �� Mini rakip istakasi �� */
+/* �� Mini rakip istakasi �� */
 .mini-rack {
   margin-top: 6px;
   padding: 4px 5px;
@@ -2860,7 +2860,7 @@ button.tile:disabled {
   filter: brightness(1.08);
 }
 
-/* �� Reklam overlay �� */
+/* �� Reklam overlay �� */
 .ad-overlay {
   position: fixed;
   inset: 0;
@@ -2955,7 +2955,7 @@ button.tile:disabled {
   cursor: not-allowed;
 }
 
-/* �� Cep tepsisi �� */
+/* �� Cep tepsisi �� */
 .pocket-tray {
   display: flex;
   flex-wrap: wrap;
@@ -3266,7 +3266,7 @@ button.tile:disabled {
   font-size: 0.78rem;
 }
 
-/* ───────── Uçuş + çarpma ───────── */
+/* ───────── Uçuş + parçacık katmanı ───────── */
 
 .throw-layer {
   position: fixed;
@@ -3276,6 +3276,11 @@ button.tile:disabled {
   overflow: hidden;
 }
 
+.throw-canvas {
+  position: absolute;
+  inset: 0;
+}
+
 .throw-proj {
   position: fixed;
   left: 0;
@@ -3283,277 +3288,475 @@ button.tile:disabled {
   font-size: 2.6rem;
   line-height: 1;
   will-change: transform;
-  filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.45));
+  filter: drop-shadow(0 12px 10px rgba(0, 0, 0, 0.45));
 }
 
-.throw-impact {
-  position: fixed;
-  width: 0;
-  height: 0;
-  animation: throw-fade 4.6s ease-in forwards;
-}
+/* ───────── Avatar ───────── */
 
-@keyframes throw-fade {
-  0%,
-  80% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-.throw-impact > span {
-  position: absolute;
-  left: 0;
-  top: 0;
-}
-
-.throw-hit {
-  font-size: 2.6rem;
-  line-height: 1;
-  transform: translate(-50%, -50%) rotate(var(--tilt));
-  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.5));
-}
-
-/* Domates / yumurta / pasta: yapışıp ezilir */
-.throw-impact--splat .throw-hit {
-  animation: hit-splat 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) forwards;
-}
-
-@keyframes hit-splat {
-  0% {
-    transform: translate(-50%, -50%) scale(1.25, 0.6) rotate(var(--tilt));
-  }
-  40% {
-    transform: translate(-50%, -50%) scale(0.85, 1.1) rotate(var(--tilt));
-  }
-  100% {
-    transform: translate(-50%, -40%) scale(1.05, 0.82) rotate(var(--tilt));
-  }
-}
-
-.throw-stain {
-  width: 88px;
-  height: 58px;
-  transform: translate(-50%, -50%) rotate(var(--tilt)) scale(0.2);
-  background: var(--item-color);
-  opacity: 0.85;
-  border-radius: 48% 52% 44% 56% / 58% 46% 54% 42%;
+.seat__art.avatar {
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(
+    circle at 50% 30%,
+    color-mix(in srgb, var(--seat-accent) 45%, #24413a),
+    #0d1f1a 75%
+  );
   box-shadow:
-    inset -6px -8px 0 rgba(0, 0, 0, 0.18),
-    inset 6px 5px 0 rgba(255, 255, 255, 0.22);
-  animation: stain-grow 0.28s ease-out forwards;
+    inset 0 0 0 2px color-mix(in srgb, var(--seat-accent) 55%, transparent),
+    0 4px 10px rgba(0, 0, 0, 0.35);
 }
 
-.throw-stain::before,
-.throw-stain::after {
-  content: '';
-  position: absolute;
-  background: var(--item-color);
-  border-radius: 0 0 50% 50%;
-  width: 10px;
-  left: 30%;
-  top: 70%;
-  height: 0;
-  animation: drip 2.6s 0.4s ease-in forwards;
+.avatar {
+  display: block;
+  overflow: visible;
 }
 
-.throw-stain::after {
-  left: 64%;
-  width: 7px;
-  animation-delay: 0.9s;
+.avatar * {
+  transform-box: view-box;
 }
 
-@keyframes stain-grow {
+.av-body {
+  animation: av-breathe 4s ease-in-out infinite alternate;
+  animation-delay: var(--breath-delay, 0s);
+}
+
+@keyframes av-breathe {
+  from {
+    transform: translateY(0) scale(1, 1);
+  }
   to {
-    transform: translate(-50%, -50%) rotate(var(--tilt)) scale(1);
+    transform: translateY(-0.9px) scale(1.008, 1.012);
   }
 }
 
-@keyframes drip {
-  to {
-    height: 34px;
-  }
+.av-head {
+  transform-origin: 50px 72px;
+  animation: av-sway 7s ease-in-out infinite alternate;
+  animation-delay: var(--sway-delay, 0s);
 }
 
-.throw-drop {
-  width: var(--size);
-  height: var(--size);
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  animation: drop-fly 0.45s var(--delay) cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
-}
-
-@keyframes drop-fly {
-  to {
-    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy)));
-  }
-}
-
-/* Karpuz: parçalanır */
-.throw-impact--smash .throw-hit {
-  animation: hit-smash 0.6s ease-out forwards;
-}
-
-@keyframes hit-smash {
+@keyframes av-sway {
   0% {
-    transform: translate(-50%, -50%) scale(1.3) rotate(var(--tilt));
-  }
-  30% {
-    transform: translate(-50%, -50%) scale(1.45, 0.7) rotate(var(--tilt));
-    opacity: 1;
-  }
-  100% {
-    transform: translate(-50%, -30%) scale(0.75) rotate(calc(var(--tilt) + 30deg));
-    opacity: 0.9;
-  }
-}
-
-.throw-impact--smash .throw-stain {
-  width: 100px;
-  height: 44px;
-}
-
-.throw-chunk {
-  width: 22px;
-  height: 14px;
-  border-radius: 22px 22px 3px 3px;
-  background: linear-gradient(180deg, #e8445a 0 70%, #f4f1d0 70% 80%, #2f8f3a 80%);
-  transform: translate(-50%, -50%);
-  animation: chunk-fly 0.7s var(--delay) cubic-bezier(0.15, 0.7, 0.35, 1) forwards;
-}
-
-@keyframes chunk-fly {
-  to {
-    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot));
-  }
-}
-
-.throw-seed {
-  width: 4px;
-  height: 7px;
-  border-radius: 50%;
-  background: #1b1410;
-  transform: translate(-50%, -50%);
-  animation: chunk-fly 0.55s var(--delay) ease-out forwards;
-}
-
-/* Ayakkabı / terlik: çarpıp seker */
-.throw-impact--bounce .throw-hit {
-  animation: hit-bounce 0.9s ease-out forwards;
-}
-
-@keyframes hit-bounce {
-  0% {
-    transform: translate(-50%, -50%) scale(1.15) rotate(var(--tilt));
-  }
-  25% {
-    transform: translate(-50%, -110%) rotate(calc(var(--tilt) - 40deg));
+    transform: rotate(-2deg);
   }
   50% {
-    transform: translate(-50%, -50%) scale(1.05, 0.9) rotate(calc(var(--tilt) + 10deg));
-  }
-  70% {
-    transform: translate(-50%, -70%) rotate(calc(var(--tilt) - 8deg));
+    transform: rotate(0.6deg) translateY(0.4px);
   }
   100% {
-    transform: translate(-50%, -50%) rotate(calc(var(--tilt) + 4deg));
+    transform: rotate(2deg);
   }
 }
 
-.throw-dust {
-  width: var(--size);
-  height: var(--size);
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(230, 220, 200, 0.75), rgba(230, 220, 200, 0));
-  transform: translate(-50%, 0) scale(0.3);
-  opacity: 0;
-  animation: dust-puff 0.8s var(--delay) ease-out forwards;
+.av-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: av-blink var(--blink-dur, 5s) infinite;
+  animation-delay: var(--blink-delay, 0s);
 }
 
-@keyframes dust-puff {
-  20% {
-    opacity: 1;
+@keyframes av-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
   }
+  95.5% {
+    transform: scaleY(0.08);
+  }
+}
+
+.av-gaze {
+  transform: translate(var(--gx, 0), var(--gy, 0));
+  transition: transform 0.6s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+
+.av-ponytail {
+  transform-origin: 68px 26px;
+  animation: av-pony 3.2s ease-in-out infinite alternate;
+}
+
+@keyframes av-pony {
   to {
-    opacity: 0;
-    transform: translate(calc(-50% + var(--dx)), var(--dy)) scale(1.6);
+    transform: rotate(5deg);
   }
 }
 
-/* Çiçek / gül: yumuşak iner, kalpler/yapraklar süzülür */
-.throw-impact--flower .throw-hit {
-  animation: hit-flower 1s ease-out forwards;
-}
-
-@keyframes hit-flower {
-  0% {
-    transform: translate(-50%, -50%) scale(1.2) rotate(var(--tilt));
-  }
-  60% {
-    transform: translate(-50%, -45%) scale(0.95) rotate(calc(var(--tilt) * -0.6));
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(1) rotate(calc(var(--tilt) * 0.3));
-  }
-}
-
-.throw-petal {
-  width: 9px;
-  height: 12px;
-  border-radius: 80% 0 80% 0;
-  transform: translate(-50%, -50%);
+.av-arm {
   opacity: 0;
-  animation: petal-float 2.2s var(--delay) ease-out forwards;
+  transform-origin: 72px 90px;
 }
 
-@keyframes petal-float {
-  15% {
-    opacity: 1;
+/* Sırası gelen: düşünür, gözleri gezinir */
+.avatar--turn .av-head {
+  animation: av-think 3.4s ease-in-out infinite;
+}
+
+@keyframes av-think {
+  0%,
+  100% {
+    transform: rotate(-3deg);
   }
-  to {
-    opacity: 0;
-    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot));
+  50% {
+    transform: rotate(3.5deg) translateY(-0.6px);
   }
 }
 
-/* Konfeti: patlar, yerçekimiyle düşer */
-.throw-impact--confetti .throw-hit {
-  animation: hit-confetti 0.5s ease-out forwards;
+.avatar--turn .av-iris {
+  animation: av-glance 2.6s ease-in-out infinite;
 }
 
-@keyframes hit-confetti {
-  0% {
-    transform: translate(-50%, -50%) scale(1.5) rotate(var(--tilt));
+@keyframes av-glance {
+  0%,
+  35% {
+    transform: translateX(-1.3px);
+  }
+  50%,
+  85% {
+    transform: translateX(1.3px);
   }
   100% {
-    transform: translate(-50%, -50%) scale(1) rotate(var(--tilt));
+    transform: translateX(-1.3px);
   }
 }
 
-.throw-confetti {
-  width: 7px;
-  height: 11px;
-  border-radius: 2px;
-  transform: translate(-50%, -50%);
-  animation: confetti-burst 2.4s var(--delay) cubic-bezier(0.2, 0.6, 0.4, 1) forwards;
+/* İsabet: geri savrulur, sarsılır */
+.avatar--hit .av-head,
+.avatar--ouch .av-head {
+  animation: av-flinch 0.75s cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
 
-@keyframes confetti-burst {
+@keyframes av-flinch {
+  0% {
+    transform: rotate(0) translate(0, 0);
+  }
+  12% {
+    transform: rotate(-13deg) translate(-4px, -2px) scale(0.97);
+  }
   30% {
-    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--up))) rotate(calc(var(--rot) * 0.4));
+    transform: rotate(8deg) translate(2px, 0);
+  }
+  48% {
+    transform: rotate(-5deg) translate(-1px, 0);
+  }
+  66% {
+    transform: rotate(3deg);
   }
   100% {
-    transform: translate(calc(-50% + var(--dx) * 1.3), calc(-50% + var(--dy))) rotate(var(--rot));
+    transform: rotate(0);
+  }
+}
+
+.avatar--hit .av-body,
+.avatar--ouch .av-body {
+  animation: av-jolt 0.5s ease-out both;
+}
+
+@keyframes av-jolt {
+  20% {
+    transform: translateY(1.6px) scale(0.98, 1.02);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+/* Mutlu: başını sallar */
+.avatar--happy .av-head {
+  animation: av-giggle 0.5s ease-in-out 3;
+}
+
+@keyframes av-giggle {
+  0%,
+  100% {
+    transform: rotate(0) translateY(0);
+  }
+  50% {
+    transform: rotate(3deg) translateY(-1.4px);
+  }
+}
+
+/* Konuşma / tepki */
+.av-talk {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: av-talk 0.22s ease-in-out infinite alternate;
+}
+
+@keyframes av-talk {
+  to {
+    transform: scaleY(0.35);
+  }
+}
+
+/* Fırlatma: geri yaslanır, kolunu savurur */
+.avatar--throw .av-arm {
+  animation: av-throw-arm 0.75s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+
+@keyframes av-throw-arm {
+  0% {
+    opacity: 0;
+    transform: rotate(40deg);
+  }
+  12% {
+    opacity: 1;
+    transform: rotate(40deg);
+  }
+  38% {
+    opacity: 1;
+    transform: rotate(68deg) translate(2px, 2px);
+  }
+  62% {
+    opacity: 1;
+    transform: rotate(-52deg);
+  }
+  85% {
+    opacity: 1;
+    transform: rotate(-20deg);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-20deg);
+  }
+}
+
+.avatar--throw .av-head {
+  animation: av-throw-lean 0.75s ease-in-out both;
+}
+
+@keyframes av-throw-lean {
+  35% {
+    transform: rotate(-7deg) translateX(-1.5px);
+  }
+  65% {
+    transform: rotate(6deg) translateX(1.5px);
+  }
+  100% {
+    transform: rotate(0);
+  }
+}
+
+/* Yüze bulaşan izler */
+.av-fx {
+  transform-origin: 50px 44px;
+  animation: av-fx-life 6.5s ease-in forwards;
+}
+
+@keyframes av-fx-life {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  4% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  9% {
+    transform: scale(1);
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
     opacity: 0;
   }
+}
+
+.av-drip {
+  transform-box: fill-box;
+  transform-origin: top;
+  transform: scaleY(0);
+  animation: av-drip 2.6s cubic-bezier(0.4, 0, 0.6, 1) forwards;
+}
+
+@keyframes av-drip {
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.av-stars {
+  transform-origin: 50px 14px;
+  animation: av-stars 0.9s linear infinite;
+}
+
+@keyframes av-stars {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.av-heart {
+  animation: av-heart 1.6s ease-out infinite;
+}
+
+@keyframes av-heart {
+  0% {
+    opacity: 0;
+    translate: 0 4px;
+    scale: 0.6;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 -14px;
+    scale: 1.2;
+  }
+}
+
+/* ───────── Menü karakter kartı + editör ───────── */
+
+.menu__avatar-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 12px 8px 8px;
+  margin-bottom: 14px;
+  border-radius: 16px;
+  background: linear-gradient(120deg, rgba(212, 168, 75, 0.18), rgba(255, 255, 255, 0.04));
+  border: 1px solid rgba(212, 168, 75, 0.35);
+  color: var(--cream);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s;
+}
+
+.menu__avatar-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--gold);
+}
+
+.menu__avatar-portrait {
+  flex: 0 0 auto;
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 30%, #3b6656, #0d1f1a 75%);
+  box-shadow: inset 0 0 0 2px rgba(212, 168, 75, 0.55);
+}
+
+.menu__avatar-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.menu__avatar-text small {
+  opacity: 0.7;
+  font-size: 0.75rem;
+}
+
+.menu__avatar-go {
+  margin-left: auto;
+  color: var(--gold);
+  font-size: 1.2rem;
+}
+
+.avatar-editor {
+  width: min(760px, 100%);
+  max-height: min(92vh, 820px);
+}
+
+.avatar-editor__body {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 18px;
+}
+
+@media (max-width: 640px) {
+  .avatar-editor__body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.avatar-editor__stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  position: sticky;
+  top: 0;
+  align-self: start;
+}
+
+.avatar-editor__portrait {
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 30%, #3b6656, #0d1f1a 75%);
+  box-shadow:
+    inset 0 0 0 3px rgba(212, 168, 75, 0.6),
+    0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+.avatar-editor__moods {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+
+.avatar-editor__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.avatar-editor__field h3 {
+  margin: 0 0 6px;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.avatar-editor__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip-btn {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--cream);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+}
+
+.chip-btn.is-on {
+  background: rgba(212, 168, 75, 0.25);
+  border-color: var(--gold);
+  color: #fff3d6;
+}
+
+.swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  box-shadow: inset 0 -3px 6px rgba(0, 0, 0, 0.25);
+}
+
+.swatch.is-on {
+  border-color: var(--gold);
+  box-shadow:
+    0 0 0 2px rgba(212, 168, 75, 0.45),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.25);
+  transform: scale(1.1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .throw-impact *,
+  .avatar *,
   .throw-panel,
   .menu__store-badge.is-free {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

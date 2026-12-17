@@ -1,4 +1,6 @@
+import type { AvatarConfig } from '../avatar/avatar';
 import type { PlayerState, Tile, TileColor } from '../game/types';
+import { Avatar, type AvatarMood, type FaceFx } from './Avatar';
 import { MiniRack } from './MiniRack';
 import { ReactionBubble } from './ReactionBubble';
 import { TileView } from './TileView';
@@ -22,28 +24,10 @@ interface Props {
   /** Hile bildir (yalnız rakipler) */
   onReportCheat?: () => void;
   reportDisabled?: boolean;
-}
-
-function PersonaArt({ personaId }: { personaId: string }) {
-  return (
-    <svg
-      className="seat__art"
-      viewBox="0 0 64 64"
-      aria-hidden
-      focusable="false"
-    >
-      <defs>
-        <linearGradient id={`g-${personaId}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="rgba(255,255,255,0.35)" />
-          <stop offset="100%" stopColor="rgba(0,0,0,0.15)" />
-        </linearGradient>
-      </defs>
-      <circle cx="32" cy="32" r="30" fill={`url(#g-${personaId})`} />
-      <ellipse cx="32" cy="54" rx="20" ry="10" fill="currentColor" opacity="0.35" />
-      <circle cx="32" cy="26" r="12" fill="currentColor" opacity="0.55" />
-      <circle cx="32" cy="26" r="9" fill="rgba(255,255,255,0.22)" />
-    </svg>
-  );
+  avatar: AvatarConfig;
+  mood?: AvatarMood;
+  gaze?: { x: number; y: number };
+  faceFx?: FaceFx[];
 }
 
 /** Masada kompakt oyuncu kartı — şeffaf kapalı istaka + hile bildir. */
@@ -58,6 +42,10 @@ export function OpponentSeat({
   showRack = false,
   onReportCheat,
   reportDisabled,
+  avatar,
+  mood,
+  gaze,
+  faceFx,
 }: Props) {
   const revealing = !!revealTiles;
   const isSelf = position === 'bottom';
@@ -81,8 +69,15 @@ export function OpponentSeat({
         <ReactionBubble emoji={reaction.emoji} animKey={reaction.key} />
       )}
       <div className="seat__card">
-        <div className="seat__portrait">
-          <PersonaArt personaId={player.persona.id} />
+        <div className="seat__portrait" data-face-anchor={player.id}>
+          <Avatar
+            config={avatar}
+            size={58}
+            mood={mood ?? (isTurn ? 'turn' : 'idle')}
+            gaze={gaze}
+            faceFx={faceFx}
+            className="seat__art"
+          />
           {isTurn && <span className="seat__pulse" aria-hidden />}
         </div>
         <div className="seat__info">

@@ -92,6 +92,7 @@ export function MultiplayerSession({
     const roster = room.roster.map((r) => ({
       name: r.name,
       isHuman: r.isHuman,
+      avatar: r.avatar ?? null,
     }));
     const next = startNewGame(createInitialState(), { roster });
     setCanon(next);
@@ -132,6 +133,7 @@ export function MultiplayerSession({
           const roster = rosterRef.current?.map((r) => ({
             name: r.name,
             isHuman: r.isHuman,
+      avatar: r.avatar ?? null,
           }));
           const next = startNewGame(prev, { keepScores: true, roster });
           pushViews(next, turnSeconds);
@@ -146,6 +148,7 @@ export function MultiplayerSession({
           const roster = rosterRef.current?.map((r) => ({
             name: r.name,
             isHuman: r.isHuman,
+      avatar: r.avatar ?? null,
           }));
           const next = startNewGame(prev, { roster });
           pushViews(next, turnSeconds);
@@ -492,6 +495,7 @@ export function MultiplayerSession({
             const roster = rosterRef.current?.map((r) => ({
               name: r.name,
               isHuman: r.isHuman,
+      avatar: r.avatar ?? null,
             }));
             const next = startNewGame(prev, { keepScores: true, roster });
             pushViews(next, turnSeconds);
@@ -504,6 +508,7 @@ export function MultiplayerSession({
             const roster = rosterRef.current?.map((r) => ({
               name: r.name,
               isHuman: r.isHuman,
+      avatar: r.avatar ?? null,
             }));
             const next = startNewGame(prev, { roster });
             pushViews(next, turnSeconds);

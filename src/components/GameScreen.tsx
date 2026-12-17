@@ -25,7 +25,7 @@ import {
   takeOkeyFromBoard,
   toggleSelect,
 } from '../game/engine';
-import type { GameState } from '../game/types';
+import type { GameState, PlayerState } from '../game/types';
 import { COLOR_LABEL } from '../game/tiles';
 import { useGameTips } from '../hooks/useGameTips';
 import { useTableDrag } from '../hooks/useTableDrag';
@@ -40,6 +40,8 @@ import { ReactionBar, TABLE_REACTIONS } from './ReactionBar';
 import { ResultOverlay } from './ResultOverlay';
 import { RulesModal } from './RulesModal';
 import { THROWABLES, useThrowUsage } from '../store/throwables';
+import { presetAvatar, sanitizeAvatar, useMyAvatar } from '../avatar/avatar';
+import type { AvatarMood, FaceFx } from './Avatar';
 import { ThrowLayer, type ThrowEvent } from './ThrowLayer';
 import { ThrowPanel } from './ThrowPanel';
 import { TipToasts } from './TipToasts';
@@ -47,6 +49,14 @@ import { TileView } from './TileView';
 import { TurnTimer } from './TurnTimer';
 
 const REACTION_MS = 3000;
+
+/** Koltukların ekrandaki yönü: 0 alt, 1 sol, 2 üst, 3 sağ */
+const SEAT_VEC = [
+  { x: 0, y: 1 },
+  { x: -1, y: 0 },
+  { x: 0, y: -1 },
+  { x: 1, y: 0 },
+];
 
 type StateUpdate = GameState | ((prev: GameState) => GameState);
 
@@ -111,12 +121,61 @@ export function GameScreen({
   const pendingThrowRef = useRef<{ itemId: string; to: number } | null>(null);
   const throwKeyRef = useRef(0);
   const { cost: throwCost, recordThrow } = useThrowUsage();
+  const { avatar: myAvatar } = useMyAvatar();
 
-  const launchThrow = useCallback((itemId: string, from: number, to: number) => {
-    throwKeyRef.current += 1;
-    const key = throwKeyRef.current;
-    setThrows((prev) => [...prev.slice(-5), { key, itemId, from, to }]);
+  const [moods, setMoods] = useState<Record<number, { mood: AvatarMood; key: number } | undefined>>({});
+  const [faceFx, setFaceFx] = useState<Record<number, FaceFx[] | undefined>>({});
+  const fxTimers = useRef<number[]>([]);
+
+  const setMoodFor = useCallback((seat: number, mood: AvatarMood, ms: number) => {
+    const key = Date.now() + Math.random();
+    setMoods((prev) => ({ ...prev, [seat]: { mood, key } }));
+    const t = window.setTimeout(() => {
+      setMoods((prev) => (prev[seat]?.key === key ? { ...prev, [seat]: undefined } : prev));
+    }, ms);
+    fxTimers.current.push(t);
   }, []);
+
+  useEffect(() => {
+    const timers = fxTimers.current;
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, []);
+
+  const launchThrow = useCallback(
+    (itemId: string, from: number, to: number) => {
+      throwKeyRef.current += 1;
+      const key = throwKeyRef.current;
+      setThrows((prev) => [...prev.slice(-5), { key, itemId, from, to }]);
+      setMoodFor(from, 'throw', 900);
+    },
+    [setMoodFor],
+  );
+
+  const onThrowImpact = useCallback(
+    (ev: ThrowEvent) => {
+      const item = THROWABLES.find((t) => t.id === ev.itemId);
+      if (!item) return;
+      const fx: FaceFx = { key: ev.key * 1000 + Math.floor(Math.random() * 999), itemId: ev.itemId };
+      setFaceFx((prev) => ({ ...prev, [ev.to]: [...(prev[ev.to] ?? []).slice(-2), fx] }));
+      const t = window.setTimeout(() => {
+        setFaceFx((prev) => ({
+          ...prev,
+          [ev.to]: (prev[ev.to] ?? []).filter((f) => f.key !== fx.key),
+        }));
+      }, 6500);
+      fxTimers.current.push(t);
+      const mood: AvatarMood =
+        item.kind === 'bounce'
+          ? 'ouch'
+          : item.kind === 'flower' || item.kind === 'confetti'
+            ? 'happy'
+            : 'hit';
+      setMoodFor(ev.to, mood, mood === 'happy' ? 2200 : 1800);
+      // Atan taraf güler
+      window.setTimeout(() => setMoodFor(ev.from, 'happy', 1400), 250);
+    },
+    [setMoodFor],
+  );
 
   const finishThrow = useCallback((key: number) => {
     setThrows((prev) => prev.filter((t) => t.key !== key));
@@ -127,8 +186,13 @@ export function GameScreen({
       recordThrow();
       launchThrow(itemId, 0, to);
       onThrowNet?.(itemId, to);
+      if (!onThrowNet && !netSend && Math.random() < 0.35) {
+        const back = THROWABLES[Math.floor(Math.random() * THROWABLES.length)];
+        const t = window.setTimeout(() => launchThrow(back.id, to, 0), 2300 + Math.random() * 1200);
+        fxTimers.current.push(t);
+      }
     },
-    [recordThrow, launchThrow, onThrowNet],
+    [recordThrow, launchThrow, onThrowNet, netSend],
   );
 
   const requestThrow = useCallback(
@@ -241,6 +305,7 @@ export function GameScreen({
 
   const showReaction = useCallback((playerId: number, emoji: string) => {
     const key = Date.now();
+    setMoodFor(playerId, 'talk', 1300);
     setReactions((prev) => ({ ...prev, [playerId]: { key, emoji } }));
     const prevTimer = reactionTimers.current.get(playerId);
     if (prevTimer) window.clearTimeout(prevTimer);
@@ -254,7 +319,7 @@ export function GameScreen({
       reactionTimers.current.delete(playerId);
     }, REACTION_MS);
     reactionTimers.current.set(playerId, timer);
-  }, []);
+  }, [setMoodFor]);
 
   useEffect(() => {
     return () => {
@@ -390,6 +455,30 @@ export function GameScreen({
     );
   }
 
+  const seatVisual = (p: PlayerState) => {
+    const cur = state.currentPlayer;
+    let gaze: { x: number; y: number };
+    if (p.id === cur) {
+      gaze = { x: 0, y: 0.9 };
+    } else {
+      const a = SEAT_VEC[p.id] ?? SEAT_VEC[0];
+      const b = SEAT_VEC[cur] ?? SEAT_VEC[0];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      gaze = { x: dx / len, y: (dy / len) * 0.8 + 0.15 };
+    }
+    return {
+      avatar:
+        p.id === 0
+          ? myAvatar
+          : (p.avatar ? sanitizeAvatar(p.avatar) : null) ?? presetAvatar(p.name, p.id),
+      mood: moods[p.id]?.mood,
+      gaze,
+      faceFx: faceFx[p.id],
+    };
+  };
+
   return (
     <div className={`table ${drag ? 'table--dragging' : ''}`}>
       <div className="table__ambient" aria-hidden />
@@ -465,6 +554,7 @@ export function GameScreen({
         <div className="table__grain" aria-hidden />
 
         <OpponentSeat
+          {...seatVisual(top)}
           player={top}
           position="top"
           isTurn={state.currentPlayer === top.id}
@@ -499,6 +589,7 @@ export function GameScreen({
           }
         />
         <OpponentSeat
+          {...seatVisual(left)}
           player={left}
           position="left"
           isTurn={state.currentPlayer === left.id}
@@ -533,6 +624,7 @@ export function GameScreen({
           }
         />
         <OpponentSeat
+          {...seatVisual(right)}
           player={right}
           position="right"
           isTurn={state.currentPlayer === right.id}
@@ -568,6 +660,7 @@ export function GameScreen({
         />
         {me && (
           <OpponentSeat
+            {...seatVisual(me)}
             player={me}
             position="bottom"
             isTurn={myTurn}
@@ -982,7 +1075,7 @@ export function GameScreen({
         />
       )}
 
-      <ThrowLayer events={throws} onFinished={finishThrow} />
+      <ThrowLayer events={throws} onImpact={onThrowImpact} onFinished={finishThrow} />
     </div>
   );
 }

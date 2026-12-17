@@ -86,12 +86,42 @@ function removeClient(room, clientId) {
   broadcastLobby(room);
 }
 
-function createRoom(ws, name, ctx) {
+const AVATAR_KEYS = [
+  'skin',
+  'hairColor',
+  'hairStyle',
+  'eyeColor',
+  'glasses',
+  'facial',
+  'accessory',
+  'shirt',
+  'makeup',
+];
+
+/** İstemciden gelen karakter: yalnız bilinen alanlar, kısa kimlik değerleri. */
+function sanitizeAvatar(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const out = {};
+  for (const k of AVATAR_KEYS) {
+    const v = raw[k];
+    if (typeof v === 'string' && /^[a-z0-9-]{1,16}$/i.test(v)) out[k] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+function createRoom(ws, name, ctx, avatar) {
   let code = makeCode();
   while (rooms.has(code)) code = makeCode();
   const id = randomBytes(8).toString('hex');
   /** @type {Client} */
-  const client = { id, name: name.slice(0, 16) || 'Oyuncu', seat: 0, ws, isHost: true };
+  const client = {
+    id,
+    name: name.slice(0, 16) || 'Oyuncu',
+    seat: 0,
+    ws,
+    isHost: true,
+    avatar: sanitizeAvatar(avatar),
+  };
   /** @type {Room} */
   const room = {
     code,
@@ -106,7 +136,7 @@ function createRoom(ws, name, ctx) {
   broadcastLobby(room);
 }
 
-function joinRoom(ws, code, name, ctx) {
+function joinRoom(ws, code, name, ctx, avatar) {
   const room = rooms.get(String(code || '').toUpperCase());
   if (!room) {
     send(ws, { type: 'error', message: 'Oda bulunamadı.' });
@@ -128,6 +158,7 @@ function joinRoom(ws, code, name, ctx) {
     seat: null,
     ws,
     isHost: false,
+    avatar: sanitizeAvatar(avatar),
   };
   if (!assignSeat(room, client)) {
     send(ws, { type: 'error', message: 'Boş koltuk yok.' });
@@ -155,12 +186,12 @@ function handleMessage(ws, raw, ctx) {
   }
 
   if (msg.type === 'create') {
-    createRoom(ws, msg.name || 'Ev Sahibi', ctx);
+    createRoom(ws, msg.name || 'Ev Sahibi', ctx, msg.avatar);
     return;
   }
 
   if (msg.type === 'join') {
-    joinRoom(ws, msg.code, msg.name || 'Oyuncu', ctx);
+    joinRoom(ws, msg.code, msg.name || 'Oyuncu', ctx, msg.avatar);
     return;
   }
 
@@ -194,6 +225,7 @@ function handleMessage(ws, raw, ctx) {
           playerId: seated.id,
           name: seated.name,
           isHuman: true,
+          avatar: seated.avatar ?? null,
         };
       }
       const bots = ['Ayşe', 'Mehmet', 'Zeynep', 'Can'];

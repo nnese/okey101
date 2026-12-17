@@ -1,3 +1,4 @@
+import type { AvatarConfig } from '../avatar/avatar';
 import type { GameState } from '../game/types';
 
 export interface LobbySeat {
@@ -18,6 +19,7 @@ export interface RosterEntry {
   playerId: string | null;
   name: string;
   isHuman: boolean;
+  avatar?: AvatarConfig | null;
 }
 
 export type PeerAction =
@@ -41,8 +43,8 @@ export type PeerAction =
   | { kind: 'newGame' };
 
 export type ClientToServer =
-  | { type: 'create'; name: string }
-  | { type: 'join'; code: string; name: string }
+  | { type: 'create'; name: string; avatar?: AvatarConfig }
+  | { type: 'join'; code: string; name: string; avatar?: AvatarConfig }
   | { type: 'rename'; name: string }
   | { type: 'start' }
   | { type: 'host_state'; to?: string; state?: GameState; views?: Record<string, GameState>; secondsLeft?: number }

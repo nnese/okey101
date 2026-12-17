@@ -26,6 +26,7 @@ import {
   removeIdFromSlots,
 } from './rackSlots';
 import { sortByPairs, sortByRuns } from './sortHand';
+import type { AvatarConfig } from '../avatar/avatar';
 import type { Difficulty, GameState, Persona, PlayerState, Tile } from './types';
 import { createDeck, shuffle, sortTiles } from './tiles';
 
@@ -104,6 +105,7 @@ function pickAiPocketCheater(players: PlayerState[]): number | null {
 export interface SeatRosterEntry {
   name: string;
   isHuman: boolean;
+  avatar?: AvatarConfig | null;
 }
 
 function makePlayers(
@@ -117,6 +119,7 @@ function makePlayers(
       name: custom?.name ?? entry.name,
       isHuman: custom ? custom.isHuman : id === 0,
       persona: entry.persona,
+      avatar: custom?.avatar ?? null,
       hand: [],
       hasOpened: false,
       board: [],
