@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { censorProfanity } from '../chat/censor';
 
 export interface ChatMessage {
@@ -15,6 +15,8 @@ interface Props {
   open: boolean;
   onToggle: () => void;
   disabled?: boolean;
+  /** Sohbet düğmesinin soluna eklenen düğmeler */
+  extra?: ReactNode;
 }
 
 export function ChatPanel({
@@ -23,6 +25,7 @@ export function ChatPanel({
   open,
   onToggle,
   disabled,
+  extra,
 }: Props) {
   const [draft, setDraft] = useState('');
   const [lastReadAt, setLastReadAt] = useState(() => Date.now());
@@ -65,6 +68,8 @@ export function ChatPanel({
 
   return (
     <div className={`chat ${open ? 'chat--open' : ''}`}>
+      <div className="chat__row">
+      {extra}
       <button
         type="button"
         className="chat__toggle"
@@ -82,6 +87,7 @@ export function ChatPanel({
           />
         )}
       </button>
+      </div>
 
       {open && (
         <div

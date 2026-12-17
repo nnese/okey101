@@ -316,6 +316,23 @@ function handleMessage(ws, raw, ctx) {
     return;
   }
 
+  if (msg.type === 'drink') {
+    const drinkId = String(msg.drinkId || '').slice(0, 24);
+    const toSeat = Number(msg.toSeat);
+    if (!/^[a-z0-9_-]+$/i.test(drinkId)) return;
+    if (!Number.isInteger(toSeat) || toSeat < 0 || toSeat > 3) return;
+    for (const c of room.clients.values()) {
+      if (c.id === client.id) continue;
+      send(c.ws, {
+        type: 'drink',
+        fromSeat: client.seat,
+        toSeat,
+        drinkId,
+      });
+    }
+    return;
+  }
+
   if (msg.type === 'chat') {
     const raw = String(msg.text || '').slice(0, 160).trim();
     if (!raw) return;

@@ -44,6 +44,9 @@ import { presetAvatar, sanitizeAvatar, useMyAvatar } from '../avatar/avatar';
 import type { AvatarMood, FaceFx } from './Avatar';
 import { ThrowLayer, type ThrowEvent } from './ThrowLayer';
 import { ThrowPanel } from './ThrowPanel';
+import { DRINKS, findDrink, useDrinkUsage } from '../store/drinks';
+import { DrinkLayer, type DrinkEvent } from './DrinkLayer';
+import { OrderPanel } from './OrderPanel';
 import { TipToasts } from './TipToasts';
 import { TileView } from './TileView';
 import { TurnTimer } from './TurnTimer';
@@ -88,6 +91,12 @@ interface Props {
   onThrowNet?: (itemId: string, toViewSeat: number) => void;
   /** Çok oyunculu: başka oyuncunun fırlatması (görünüm koltukları) */
   externalThrow?: { from: number; to: number; itemId: string; key: number } | null;
+  /** İçecek içen koltuğun tur süresine saniye ekle (görünüm koltuğu) */
+  onDrinkBonus?: (viewSeat: number, seconds: number) => void;
+  /** Çok oyunculu: siparişi diğer oyunculara ilet (görünüm koltuğu) */
+  onDrinkNet?: (drinkId: string, toViewSeat: number) => void;
+  /** Çok oyunculu: başka oyuncunun siparişi (görünüm koltukları) */
+  externalDrink?: { from: number; to: number; drinkId: string; key: number } | null;
 }
 
 export function GameScreen({
@@ -108,8 +117,16 @@ export function GameScreen({
   forcedAd = null,
   onThrowNet,
   externalThrow = null,
+  onDrinkBonus,
+  onDrinkNet,
+  externalDrink = null,
 }: Props) {
   const [chatOpen, setChatOpen] = useState(false);
+  const [orderOpen, setOrderOpen] = useState(false);
+  const [drinks, setDrinks] = useState<DrinkEvent[]>([]);
+  const drinkKeyRef = useRef(0);
+  const pendingDrinkRef = useRef<{ drinkId: string; to: number } | null>(null);
+  const { costFor: drinkCostFor, recordOrder, untried: untriedDrinks } = useDrinkUsage();
   const [ad, setAd] = useState<{
     title: string;
     subtitle?: string;
@@ -220,12 +237,84 @@ export function GameScreen({
     [throwCostFor, doMyThrow],
   );
 
+  const playersRef = useRef(state.players);
+  playersRef.current = state.players;
+  const showReactionRef = useRef<((seat: number, emoji: string) => void) | null>(null);
+
+  const serveDrink = useCallback((drinkId: string, from: number, to: number) => {
+    const drink = findDrink(drinkId);
+    if (!drink) return;
+    const giver = playersRef.current[from];
+    const label =
+      from === to
+        ? `+${drink.bonus} sn`
+        : `${from === 0 ? 'Sen' : giver?.name ?? ''} ısmarladı · +${drink.bonus} sn`;
+    drinkKeyRef.current += 1;
+    const key = drinkKeyRef.current;
+    setDrinks((prev) => [...prev.filter((d) => d.to !== to).slice(-5), { key, drinkId, from, to, label }]);
+  }, []);
+
+  const doMyOrder = useCallback(
+    (drinkId: string, to: number) => {
+      const drink = findDrink(drinkId);
+      if (!drink) return;
+      recordOrder(drinkId);
+      serveDrink(drinkId, 0, to);
+      onDrinkBonus?.(to, drink.bonus);
+      onDrinkNet?.(drinkId, to);
+    },
+    [recordOrder, serveDrink, onDrinkBonus, onDrinkNet],
+  );
+
+  const requestOrder = useCallback(
+    (drinkId: string, to: number) => {
+      setOrderOpen(false);
+      const cost = drinkCostFor(drinkId);
+      if (cost.free) {
+        doMyOrder(drinkId, to);
+        return;
+      }
+      pendingDrinkRef.current = { drinkId, to };
+      const drink = findDrink(drinkId);
+      setAd({
+        title: 'Reklam — sipariş',
+        subtitle: `${drink?.name ?? 'İçecek'} reklamdan sonra servis edilecek.`,
+        seconds: cost.adSeconds,
+      });
+    },
+    [drinkCostFor, doMyOrder],
+  );
+
+  const onDrinkArrive = useCallback(
+    (ev: DrinkEvent) => {
+      setMoodFor(ev.to, 'happy', 1800);
+      // Solo: ısmarlanan AI teşekkür eder
+      if (!netSend && !onDrinkNet && ev.from !== ev.to && ev.to !== 0) {
+        const t = window.setTimeout(() => showReactionRef.current?.(ev.to, '🙏'), 700);
+        fxTimers.current.push(t);
+      }
+    },
+    [setMoodFor, netSend, onDrinkNet],
+  );
+
+  const finishDrink = useCallback((key: number) => {
+    setDrinks((prev) => prev.filter((d) => d.key !== key));
+  }, []);
+
+  useEffect(() => {
+    if (!externalDrink) return;
+    serveDrink(externalDrink.drinkId, externalDrink.from, externalDrink.to);
+  }, [externalDrink, serveDrink]);
+
   const onAdDone = useCallback(() => {
     setAd(null);
     const pending = pendingThrowRef.current;
     pendingThrowRef.current = null;
     if (pending) doMyThrow(pending.itemId, pending.to);
-  }, [doMyThrow]);
+    const drink = pendingDrinkRef.current;
+    pendingDrinkRef.current = null;
+    if (drink) doMyOrder(drink.drinkId, drink.to);
+  }, [doMyThrow, doMyOrder]);
 
   useEffect(() => {
     if (!externalThrow) return;
@@ -327,6 +416,7 @@ export function GameScreen({
     }, REACTION_MS);
     reactionTimers.current.set(playerId, timer);
   }, [setMoodFor]);
+  showReactionRef.current = showReaction;
 
   useEffect(() => {
     return () => {
@@ -357,11 +447,22 @@ export function GameScreen({
       if (target) launchThrow(item.id, actor.id, target.id);
       return;
     }
+    if (!netSend && !onDrinkNet && Math.random() < 0.06) {
+      const drink = DRINKS[Math.floor(Math.random() * DRINKS.length)];
+      const others = state.players.filter((p) => p.id !== actor.id);
+      const to =
+        Math.random() < 0.6
+          ? actor.id
+          : others[Math.floor(Math.random() * others.length)]?.id ?? actor.id;
+      serveDrink(drink.id, actor.id, to);
+      onDrinkBonus?.(to, drink.bonus);
+      return;
+    }
     if (Math.random() > 0.4) return;
     const pick =
       TABLE_REACTIONS[Math.floor(Math.random() * TABLE_REACTIONS.length)];
     showReaction(actor.id, pick.emoji);
-  }, [state.message, state.phase, state.players, showReaction, netSend, onThrowNet, launchThrow]);
+  }, [state.message, state.phase, state.players, showReaction, netSend, onThrowNet, launchThrow, onDrinkNet, serveDrink, onDrinkBonus]);
 
   const onSelectHand = useCallback(
     (tileId: string) => {
@@ -498,6 +599,33 @@ export function GameScreen({
           onSend={onChatSend}
           open={chatOpen}
           onToggle={() => setChatOpen((v) => !v)}
+          extra={
+            <button
+              type="button"
+              className={`chat__toggle order-toggle ${untriedDrinks > 0 ? 'is-free' : ''}`}
+              disabled={!playing || !!ad}
+              onClick={() => setOrderOpen(true)}
+              title="İçecek sipariş et — içene tur süresi kazandırır"
+            >
+              <span aria-hidden>🍵</span>
+              <span>Sipariş</span>
+              {untriedDrinks > 0 ? (
+                <span className="order-toggle__badge">{untriedDrinks}</span>
+              ) : (
+                <span className="order-toggle__badge order-toggle__badge--ad">▶7</span>
+              )}
+            </button>
+          }
+        />
+      )}
+      {orderOpen && playing && (
+        <OrderPanel
+          targets={[left, top, right]
+            .filter((p): p is PlayerState => !!p)
+            .map((p) => ({ id: p.id, name: p.name }))}
+          costFor={drinkCostFor}
+          onOrder={requestOrder}
+          onClose={() => setOrderOpen(false)}
         />
       )}
 
@@ -517,7 +645,7 @@ export function GameScreen({
         <div className="table__status">
           <TurnTimer
             secondsLeft={secondsLeft}
-            totalSeconds={turnSeconds}
+            totalSeconds={Math.max(turnSeconds, secondsLeft)}
             active={myTurn}
             urgent={myTurn && secondsLeft <= 5}
           />
@@ -1086,6 +1214,7 @@ export function GameScreen({
       )}
 
       <ThrowLayer events={throws} onImpact={onThrowImpact} onFinished={finishThrow} />
+      <DrinkLayer events={drinks} onArrive={onDrinkArrive} onFinished={finishDrink} />
     </div>
   );
 }

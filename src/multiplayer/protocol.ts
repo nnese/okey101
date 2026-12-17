@@ -51,6 +51,7 @@ export type ClientToServer =
   | { type: 'action'; action: PeerAction }
   | { type: 'reaction'; emoji: string }
   | { type: 'throw'; itemId: string; toSeat: number }
+  | { type: 'drink'; drinkId: string; toSeat: number }
   | { type: 'chat'; text: string }
   | {
       type: 'watch_ad';
@@ -69,6 +70,7 @@ export type ServerToClient =
   | { type: 'peer_action'; from: string; seat: number; action: PeerAction }
   | { type: 'reaction'; from: string; seat: number; emoji: string }
   | { type: 'throw'; fromSeat: number; toSeat: number; itemId: string }
+  | { type: 'drink'; fromSeat: number; toSeat: number; drinkId: string }
   | {
       type: 'chat';
       from: string;

@@ -29,6 +29,8 @@ export interface RoomSession {
   lastReaction: { seat: number; emoji: string; key: number } | null;
   lastThrow: { fromSeat: number; toSeat: number; itemId: string; key: number } | null;
   sendThrow: (itemId: string, toSeat: number) => void;
+  lastDrink: { fromSeat: number; toSeat: number; drinkId: string; key: number } | null;
+  sendDrink: (drinkId: string, toSeat: number) => void;
   chatMessages: {
     id: string;
     from: string;
@@ -98,6 +100,13 @@ export function useRoomSocket(): RoomSession {
     key: number;
   } | null>(null);
   const throwKey = useRef(0);
+  const [lastDrink, setLastDrink] = useState<{
+    fromSeat: number;
+    toSeat: number;
+    drinkId: string;
+    key: number;
+  } | null>(null);
+  const drinkKey = useRef(0);
   const watchAdKey = useRef(0);
   const [lastWatchAd, setLastWatchAd] = useState<{
     seat: number;
@@ -195,6 +204,15 @@ export function useRoomSocket(): RoomSession {
               toSeat: data.toSeat,
               itemId: data.itemId,
               key: throwKey.current,
+            });
+            break;
+          case 'drink':
+            drinkKey.current += 1;
+            setLastDrink({
+              fromSeat: data.fromSeat,
+              toSeat: data.toSeat,
+              drinkId: data.drinkId,
+              key: drinkKey.current,
             });
             break;
           case 'chat':
@@ -326,6 +344,11 @@ export function useRoomSocket(): RoomSession {
     [send],
   );
 
+  const sendDrink = useCallback(
+    (drinkId: string, toSeat: number) => send({ type: 'drink', drinkId, toSeat }),
+    [send],
+  );
+
   const sendChat = useCallback(
     (text: string) => send({ type: 'chat', text }),
     [send],
@@ -374,6 +397,8 @@ export function useRoomSocket(): RoomSession {
     lastReaction,
     lastThrow,
     sendThrow,
+    lastDrink,
+    sendDrink,
     chatMessages,
     connect: () => {
       ensureSocket();

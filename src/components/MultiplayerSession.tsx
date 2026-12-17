@@ -13,6 +13,7 @@ import type { PeerAction, RosterEntry } from '../multiplayer/protocol';
 import { rotateToLocal } from '../multiplayer/seatView';
 import { useRoomSocket } from '../multiplayer/useRoomSocket';
 import { readRoomFromUrl, writeRoomToUrl } from '../multiplayer/wsUrl';
+import { findDrink } from '../store/drinks';
 import { GameScreen } from './GameScreen';
 import { LobbyScreen } from './LobbyScreen';
 
@@ -55,6 +56,23 @@ export function MultiplayerSession({
   const autoLock = useRef(false);
   const rosterRef = useRef<RosterEntry[] | null>(null);
   const startedRef = useRef(false);
+  /** Host: içecekten gelen, koltuğun bir sonraki turuna eklenecek saniye */
+  const drinkBankRef = useRef([0, 0, 0, 0]);
+  const canonRef = useRef(canon);
+  canonRef.current = canon;
+
+  const applyDrinkBonus = useCallback((canonSeat: number, seconds: number) => {
+    const c = canonRef.current;
+    if (
+      c.phase === 'playing' &&
+      c.currentPlayer === canonSeat &&
+      c.players[canonSeat]?.isHuman
+    ) {
+      setSecondsLeft((s) => s + seconds);
+    } else if (canonSeat >= 0 && canonSeat < 4) {
+      drinkBankRef.current[canonSeat] += seconds;
+    }
+  }, []);
 
   // URL'den otomatik katıl
   useEffect(() => {
@@ -232,7 +250,9 @@ export function MultiplayerSession({
       autoLock.current = false;
       return;
     }
-    setSecondsLeft(turnSeconds);
+    const cur = canonRef.current.currentPlayer;
+    setSecondsLeft(turnSeconds + (drinkBankRef.current[cur] ?? 0));
+    drinkBankRef.current[cur] = 0;
     autoLock.current = false;
   }, [
     room.isHost,
@@ -344,6 +364,35 @@ export function MultiplayerSession({
       sendThrow(itemId, (toViewSeat + mySeat) % 4);
     },
     [sendThrow, mySeat],
+  );
+
+  const lastDrink = room.lastDrink;
+  const mappedDrink = useMemo(() => {
+    if (!lastDrink || mySeat == null) return null;
+    return {
+      from: (lastDrink.fromSeat - mySeat + 4) % 4,
+      to: (lastDrink.toSeat - mySeat + 4) % 4,
+      drinkId: lastDrink.drinkId,
+      key: lastDrink.key,
+    };
+  }, [lastDrink, mySeat]);
+  const isHost = room.isHost;
+  useEffect(() => {
+    if (!isHost || !lastDrink) return;
+    const drink = findDrink(lastDrink.drinkId);
+    if (drink) applyDrinkBonus(lastDrink.toSeat, drink.bonus);
+  }, [isHost, lastDrink, applyDrinkBonus]);
+  const sendDrink = room.sendDrink;
+  const onDrinkNet = useCallback(
+    (drinkId: string, toViewSeat: number) => {
+      if (mySeat == null) return;
+      sendDrink(drinkId, (toViewSeat + mySeat) % 4);
+    },
+    [sendDrink, mySeat],
+  );
+  const onHostDrinkBonus = useCallback(
+    (viewSeat: number, seconds: number) => applyDrinkBonus(viewSeat, seconds),
+    [applyDrinkBonus],
   );
 
   if (room.phase === 'idle' || room.phase === 'connecting' || room.phase === 'error') {
@@ -524,6 +573,9 @@ export function MultiplayerSession({
         externalReaction={mappedReaction}
         onThrowNet={onThrowNet}
         externalThrow={mappedThrow}
+        onDrinkNet={onDrinkNet}
+        externalDrink={mappedDrink}
+        onDrinkBonus={onHostDrinkBonus}
         chatMessages={room.chatMessages.map((m) => ({
           id: m.id,
           name: m.name,
@@ -582,6 +634,8 @@ export function MultiplayerSession({
       externalReaction={mappedReaction}
       onThrowNet={onThrowNet}
       externalThrow={mappedThrow}
+      onDrinkNet={onDrinkNet}
+      externalDrink={mappedDrink}
       chatMessages={room.chatMessages.map((m) => ({
         id: m.id,
         name: m.name,

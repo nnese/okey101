@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatMessage } from './components/ChatPanel';
 import { GameScreen } from './components/GameScreen';
 import { MenuScreen } from './components/MenuScreen';
@@ -35,6 +35,8 @@ export default function App() {
   const [soloChat, setSoloChat] = useState<ChatMessage[]>([]);
   const aiLock = useRef(false);
   const autoLock = useRef(false);
+  /** İçecekten gelen, bir sonraki turuna eklenecek saniye */
+  const drinkBank = useRef(0);
 
   const setTips = (v: boolean) => {
     setTipsEnabled(v);
@@ -56,9 +58,18 @@ export default function App() {
       autoLock.current = false;
       return;
     }
-    setSecondsLeft(turnSeconds);
+    setSecondsLeft(turnSeconds + drinkBank.current);
+    drinkBank.current = 0;
     autoLock.current = false;
   }, [humanTurn, state.currentPlayer, state.round, turnSeconds]);
+
+  const humanTurnRef = useRef(humanTurn);
+  humanTurnRef.current = humanTurn;
+  const onDrinkBonus = useCallback((seat: number, seconds: number) => {
+    if (seat !== 0) return;
+    if (humanTurnRef.current) setSecondsLeft((s) => s + seconds);
+    else drinkBank.current += seconds;
+  }, []);
 
   useEffect(() => {
     if (!humanTurn) return;
@@ -157,6 +168,7 @@ export default function App() {
       secondsLeft={secondsLeft}
       turnSeconds={turnSeconds}
       tipsEnabled={tipsEnabled}
+      onDrinkBonus={onDrinkBonus}
       chatMessages={soloChat}
       onChatSend={(text) => {
         setSoloChat((prev) =>
