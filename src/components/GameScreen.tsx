@@ -120,7 +120,13 @@ export function GameScreen({
   const [throwOpen, setThrowOpen] = useState(false);
   const pendingThrowRef = useRef<{ itemId: string; to: number } | null>(null);
   const throwKeyRef = useRef(0);
-  const { cost: throwCost, recordThrow } = useThrowUsage();
+  const {
+    cost: throwCost,
+    costFor: throwCostFor,
+    anyFree: anyFreeThrow,
+    untried: untriedThrows,
+    recordThrow,
+  } = useThrowUsage();
   const { avatar: myAvatar } = useMyAvatar();
 
   const [moods, setMoods] = useState<Record<number, { mood: AvatarMood; key: number } | undefined>>({});
@@ -183,7 +189,7 @@ export function GameScreen({
 
   const doMyThrow = useCallback(
     (itemId: string, to: number) => {
-      recordThrow();
+      recordThrow(itemId);
       launchThrow(itemId, 0, to);
       onThrowNet?.(itemId, to);
       if (!onThrowNet && !netSend && Math.random() < 0.35) {
@@ -198,7 +204,8 @@ export function GameScreen({
   const requestThrow = useCallback(
     (itemId: string, to: number) => {
       setThrowOpen(false);
-      if (throwCost.free) {
+      const cost = throwCostFor(itemId);
+      if (cost.free) {
         doMyThrow(itemId, to);
         return;
       }
@@ -207,10 +214,10 @@ export function GameScreen({
       setAd({
         title: 'Reklam — fırlatma hakkı',
         subtitle: `${item?.emoji ?? ''} ${item?.name ?? ''} reklamdan sonra fırlatılacak.`,
-        seconds: throwCost.adSeconds,
+        seconds: cost.adSeconds,
       });
     },
-    [throwCost, doMyThrow],
+    [throwCostFor, doMyThrow],
   );
 
   const onAdDone = useCallback(() => {
@@ -837,18 +844,22 @@ export function GameScreen({
           <div className="throw-anchor">
             <button
               type="button"
-              className={`tool-btn tool-btn--throw ${throwCost.free ? 'is-free' : ''}`}
+              className={`tool-btn tool-btn--throw ${anyFreeThrow ? 'is-free' : ''}`}
               disabled={!playing || !!ad}
               onClick={() => setThrowOpen((v) => !v)}
               title={
-                throwCost.free
-                  ? 'Bugünkü ücretsiz fırlatma hakkın var'
-                  : `Fırlatmak için ${throwCost.adSeconds} sn reklam`
+                untriedThrows > 0
+                  ? `${untriedThrows} ürünün ilk atışı ücretsiz`
+                  : throwCost.free
+                    ? 'Bugünkü ücretsiz fırlatma hakkın var'
+                    : `Fırlatmak için ${throwCost.adSeconds} sn reklam`
               }
             >
               🍅 Fırlat
-              {throwCost.free ? (
-                <span className="tool-btn__badge">1</span>
+              {anyFreeThrow ? (
+                <span className="tool-btn__badge">
+                  {untriedThrows + (throwCost.free ? 1 : 0)}
+                </span>
               ) : (
                 <span className="tool-btn__badge tool-btn__badge--ad">
                   ▶{throwCost.adSeconds}
@@ -858,8 +869,7 @@ export function GameScreen({
             {throwOpen && playing && (
               <ThrowPanel
                 targets={[left, top, right].map((p) => ({ id: p.id, name: p.name }))}
-                free={throwCost.free}
-                adSeconds={throwCost.adSeconds}
+                costFor={throwCostFor}
                 onThrow={requestThrow}
                 onClose={() => setThrowOpen(false)}
               />

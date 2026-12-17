@@ -41,7 +41,7 @@ export function MenuScreen({
   const [rulesOpen, setRulesOpen] = useState(false);
   const [storeOpen, setStoreOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
-  const { usage, cost } = useThrowUsage();
+  const { usage, cost, untried, anyFree } = useThrowUsage();
   const { avatar } = useMyAvatar();
 
   return (
@@ -177,12 +177,14 @@ export function MenuScreen({
           onClick={() => setStoreOpen(true)}
         >
           <span aria-hidden>🛒</span> Mağaza
-          <span className={`menu__store-badge ${cost.free ? 'is-free' : ''}`}>
+          <span className={`menu__store-badge ${anyFree ? 'is-free' : ''}`}>
             {!usage.welcomed
               ? 'Hediye!'
-              : cost.free
-                ? '1 ücretsiz'
-                : `▶ ${cost.adSeconds} sn`}
+              : untried > 0
+                ? `${untried} hediye`
+                : cost.free
+                  ? '1 ücretsiz'
+                  : `▶ ${cost.adSeconds} sn`}
           </span>
         </button>
 

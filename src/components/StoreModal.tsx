@@ -7,7 +7,7 @@ interface Props {
 }
 
 export function StoreModal({ open, onClose }: Props) {
-  const { usage, cost, markWelcomed } = useThrowUsage();
+  const { usage, cost, costFor, untried, markWelcomed } = useThrowUsage();
   const [firstVisit, setFirstVisit] = useState(false);
 
   useEffect(() => {
@@ -40,8 +40,15 @@ export function StoreModal({ open, onClose }: Props) {
         <div className="rules-modal__body">
           {firstVisit && (
             <p className="store__welcome">
-              Hoş geldin! İlk fırlatman hediye — oyunda bir rakibin istakasına at.
+              Hoş geldin! Her ürünün ilk atışı hediye — oyunda rakiplerine dene.
             </p>
+          )}
+
+          {untried > 0 && (
+            <div className="store__status is-free">
+              <b>{untried} ürünün ilk atışı hediye</b>
+              <span>«Hediye» etiketli ürünleri reklamsız fırlatabilirsin; günlük hakkın harcanmaz.</span>
+            </div>
           )}
 
           <div className={`store__status ${cost.free ? 'is-free' : ''}`}>
@@ -72,9 +79,14 @@ export function StoreModal({ open, onClose }: Props) {
                 </span>
                 <b>{item.name}</b>
                 <small>{item.blurb}</small>
-                <span className={`store__price ${cost.free ? 'is-free' : ''}`}>
-                  {cost.free ? 'Ücretsiz' : `▶ ${cost.adSeconds} sn`}
-                </span>
+                {(() => {
+                  const c = costFor(item.id);
+                  return (
+                    <span className={`store__price ${c.free ? 'is-free' : ''}`}>
+                      {c.firstTime ? '🎁 Hediye' : c.free ? 'Ücretsiz' : `▶ ${c.adSeconds} sn`}
+                    </span>
+                  );
+                })()}
               </li>
             ))}
           </ul>
@@ -82,7 +94,8 @@ export function StoreModal({ open, onClose }: Props) {
           <section className="rules-modal__sec">
             <h3>Nasıl çalışır?</h3>
             <ul>
-              <li>Her gün 1 fırlatma ücretsiz (tüm ürünler ortak).</li>
+              <li>Her ürünün ilk atışı bir kereliğine ücretsiz ve reklamsız.</li>
+              <li>Ayrıca her gün 1 fırlatma ücretsiz (tüm ürünler ortak).</li>
               <li>
                 Aynı gün tekrar fırlatmak için reklam: 2. fırlatma 5 sn, 3. 8 sn,
                 4. 11 sn… her seferinde 3 sn artar.

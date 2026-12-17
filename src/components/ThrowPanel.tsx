@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { THROWABLES } from '../store/throwables';
+import { THROWABLES, type ThrowCost } from '../store/throwables';
 
 interface Target {
   id: number;
@@ -9,14 +9,16 @@ interface Target {
 
 interface Props {
   targets: Target[];
-  free: boolean;
-  adSeconds: number;
+  costFor: (itemId: string) => ThrowCost;
   onThrow: (itemId: string, targetId: number) => void;
   onClose: () => void;
 }
 
-export function ThrowPanel({ targets, free, adSeconds, onThrow, onClose }: Props) {
-  const [itemId, setItemId] = useState(THROWABLES[0].id);
+export function ThrowPanel({ targets, costFor, onThrow, onClose }: Props) {
+  const [itemId, setItemId] = useState(
+    () => (THROWABLES.find((t) => costFor(t.id).firstTime) ?? THROWABLES[0]).id,
+  );
+  const cost = costFor(itemId);
 
   return createPortal(
     <>
@@ -29,8 +31,12 @@ export function ThrowPanel({ targets, free, adSeconds, onThrow, onClose }: Props
     <div className="throw-panel" role="dialog" aria-label="Ürün fırlat">
       <div className="throw-panel__head">
         <b>Fırlat</b>
-        <span className={`throw-panel__cost ${free ? 'is-free' : ''}`}>
-          {free ? 'Bugünkü ücretsiz hak' : `▶ ${adSeconds} sn reklam`}
+        <span className={`throw-panel__cost ${cost.free ? 'is-free' : ''}`}>
+          {cost.firstTime
+            ? 'İlk atış hediye'
+            : cost.free
+              ? 'Bugünkü ücretsiz hak'
+              : `▶ ${cost.adSeconds} sn reklam`}
         </span>
         <button type="button" className="throw-panel__close" onClick={onClose} aria-label="Kapat">
           ✕
@@ -49,6 +55,7 @@ export function ThrowPanel({ targets, free, adSeconds, onThrow, onClose }: Props
           >
             <span aria-hidden>{t.emoji}</span>
             <small>{t.name}</small>
+            {costFor(t.id).firstTime && <em className="throw-panel__gift">Hediye</em>}
           </button>
         ))}
       </div>

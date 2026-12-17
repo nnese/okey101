@@ -40,10 +40,19 @@ const CHANGE_EVENT = 'masa13-throws-change';
 export interface ThrowUsage {
   /** Yerel tarih (YYYY-MM-DD) */
   day: string;
-  /** Bugün yapılan fırlatma sayısı */
+  /** Bugün yapılan (ilk deneme hariç) fırlatma sayısı */
   used: number;
   /** Mağaza ilk kez görüldü mü (hoş geldin notu) */
   welcomed: boolean;
+  /** İlk (hediye) atışı yapılmış ürünler — kalıcı */
+  tried: string[];
+}
+
+export interface ThrowCost {
+  free: boolean;
+  adSeconds: number;
+  /** Ürünün bir kerelik hediye atışı */
+  firstTime: boolean;
 }
 
 function todayKey(): string {
@@ -60,15 +69,16 @@ export function loadThrowUsage(): ThrowUsage {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<ThrowUsage>;
       const welcomed = !!parsed.welcomed;
-      if (parsed.day === day) {
-        return { day, used: Math.max(0, Number(parsed.used) || 0), welcomed };
-      }
-      return { day, used: 0, welcomed };
+      const tried = Array.isArray(parsed.tried)
+        ? parsed.tried.filter((x): x is string => typeof x === 'string')
+        : [];
+      const used = parsed.day === day ? Math.max(0, Number(parsed.used) || 0) : 0;
+      return { day, used, welcomed, tried };
     }
   } catch {
     /* ignore */
   }
-  return { day, used: 0, welcomed: false };
+  return { day, used: 0, welcomed: false, tried: [] };
 }
 
 function saveThrowUsage(u: ThrowUsage) {
@@ -81,13 +91,23 @@ function saveThrowUsage(u: ThrowUsage) {
 }
 
 /**
- * Bir sonraki fırlatmanın bedeli.
- * Günün ilk hakkı ücretsiz; sonra 5 sn, 8 sn, 11 sn… reklam.
+ * Günlük bedel (ürünün ilk atışı hariç):
+ * günün ilk hakkı ücretsiz; sonra 5 sn, 8 sn, 11 sn… reklam.
  */
-export function nextThrowCost(u: ThrowUsage): { free: boolean; adSeconds: number } {
-  if (u.used < DAILY_FREE_THROWS) return { free: true, adSeconds: 0 };
+export function nextThrowCost(u: ThrowUsage): ThrowCost {
+  if (u.used < DAILY_FREE_THROWS) return { free: true, adSeconds: 0, firstTime: false };
   const paidIndex = u.used - DAILY_FREE_THROWS;
-  return { free: false, adSeconds: AD_BASE_SECONDS + AD_STEP_SECONDS * paidIndex };
+  return {
+    free: false,
+    adSeconds: AD_BASE_SECONDS + AD_STEP_SECONDS * paidIndex,
+    firstTime: false,
+  };
+}
+
+/** Her ürünün ilk atışı ücretsiz ve reklamsız; günlük hakkı harcamaz. */
+export function throwCostFor(u: ThrowUsage, itemId: string): ThrowCost {
+  if (!u.tried.includes(itemId)) return { free: true, adSeconds: 0, firstTime: true };
+  return nextThrowCost(u);
 }
 
 export function useThrowUsage() {
@@ -106,8 +126,12 @@ export function useThrowUsage() {
     };
   }, []);
 
-  const recordThrow = useCallback(() => {
+  const recordThrow = useCallback((itemId: string) => {
     const cur = loadThrowUsage();
+    if (!cur.tried.includes(itemId)) {
+      saveThrowUsage({ ...cur, tried: [...cur.tried, itemId], welcomed: true });
+      return;
+    }
     saveThrowUsage({ ...cur, used: cur.used + 1, welcomed: true });
   }, []);
 
@@ -117,5 +141,18 @@ export function useThrowUsage() {
     saveThrowUsage({ ...cur, welcomed: true });
   }, []);
 
-  return { usage, cost: nextThrowCost(usage), recordThrow, markWelcomed };
+  const untried = THROWABLES.filter((t) => !usage.tried.includes(t.id)).length;
+  const cost = nextThrowCost(usage);
+
+  return {
+    usage,
+    cost,
+    costFor: (itemId: string) => throwCostFor(usage, itemId),
+    /** Hiç denenmemiş ürün sayısı (hediye atış) */
+    untried,
+    anyFree: untried > 0 || cost.free,
+    recordThrow,
+    markWelcomed,
+  };
 }
+

@@ -3251,6 +3251,23 @@ button.tile:disabled {
   opacity: 0.8;
 }
 
+.throw-panel__item {
+  position: relative;
+}
+
+.throw-panel__gift {
+  position: absolute;
+  top: -5px;
+  right: -3px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: #3fae6a;
+  color: #fff;
+  font-size: 0.5rem;
+  font-style: normal;
+  font-weight: 800;
+}
+
 .throw-panel__item.is-on {
   border-color: var(--gold);
   background: rgba(212, 168, 75, 0.18);
