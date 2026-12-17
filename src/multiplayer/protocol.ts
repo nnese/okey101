@@ -48,6 +48,7 @@ export type ClientToServer =
   | { type: 'host_state'; to?: string; state?: GameState; views?: Record<string, GameState>; secondsLeft?: number }
   | { type: 'action'; action: PeerAction }
   | { type: 'reaction'; emoji: string }
+  | { type: 'throw'; itemId: string; toSeat: number }
   | { type: 'chat'; text: string }
   | {
       type: 'watch_ad';
@@ -65,6 +66,7 @@ export type ServerToClient =
   | { type: 'state'; state: GameState; secondsLeft?: number }
   | { type: 'peer_action'; from: string; seat: number; action: PeerAction }
   | { type: 'reaction'; from: string; seat: number; emoji: string }
+  | { type: 'throw'; fromSeat: number; toSeat: number; itemId: string }
   | {
       type: 'chat';
       from: string;

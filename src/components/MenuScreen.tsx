@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { Difficulty, TurnSeconds } from '../game/types';
+import { useThrowUsage } from '../store/throwables';
 import { RulesModal } from './RulesModal';
+import { StoreModal } from './StoreModal';
 
 interface Props {
   difficulty: Difficulty;
@@ -34,6 +36,8 @@ export function MenuScreen({
   onMultiplayer,
 }: Props) {
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [storeOpen, setStoreOpen] = useState(false);
+  const { usage, cost } = useThrowUsage();
 
   return (
     <div className="menu">
@@ -147,6 +151,21 @@ export function MenuScreen({
 
         <button
           type="button"
+          className="menu__cta menu__cta--store"
+          onClick={() => setStoreOpen(true)}
+        >
+          <span aria-hidden>🛒</span> Mağaza
+          <span className={`menu__store-badge ${cost.free ? 'is-free' : ''}`}>
+            {!usage.welcomed
+              ? 'Hediye!'
+              : cost.free
+                ? '1 ücretsiz'
+                : `▶ ${cost.adSeconds} sn`}
+          </span>
+        </button>
+
+        <button
+          type="button"
           className="menu__link"
           onClick={() => setRulesOpen(true)}
         >
@@ -155,6 +174,7 @@ export function MenuScreen({
       </div>
 
       <RulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} />
+      <StoreModal open={storeOpen} onClose={() => setStoreOpen(false)} />
     </div>
   );
 }

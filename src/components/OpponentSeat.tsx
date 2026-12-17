@@ -64,6 +64,7 @@ export function OpponentSeat({
 
   return (
     <aside
+      data-seat-anchor={player.id}
       className={[
         'seat',
         `seat--${position}`,

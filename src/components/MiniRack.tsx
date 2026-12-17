@@ -15,6 +15,7 @@ export function MiniRack({ player, dimmed = true }: Props) {
 
   return (
     <div
+      data-rack-anchor={player.id}
       className={`mini-rack ${dimmed ? 'mini-rack--dim' : ''}`}
       aria-label={`${player.name} istakası (kapalı)`}
     >

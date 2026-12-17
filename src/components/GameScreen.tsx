@@ -39,6 +39,9 @@ import { OpponentSeat, type SeatReaction } from './OpponentSeat';
 import { ReactionBar, TABLE_REACTIONS } from './ReactionBar';
 import { ResultOverlay } from './ResultOverlay';
 import { RulesModal } from './RulesModal';
+import { THROWABLES, useThrowUsage } from '../store/throwables';
+import { ThrowLayer, type ThrowEvent } from './ThrowLayer';
+import { ThrowPanel } from './ThrowPanel';
 import { TipToasts } from './TipToasts';
 import { TileView } from './TileView';
 import { TurnTimer } from './TurnTimer';
@@ -71,6 +74,10 @@ interface Props {
     subtitle?: string;
     seconds?: number;
   } | null;
+  /** Çok oyunculu: fırlatmayı diğer oyunculara ilet (görünüm koltuğu) */
+  onThrowNet?: (itemId: string, toViewSeat: number) => void;
+  /** Çok oyunculu: başka oyuncunun fırlatması (görünüm koltukları) */
+  externalThrow?: { from: number; to: number; itemId: string; key: number } | null;
 }
 
 export function GameScreen({
@@ -89,6 +96,8 @@ export function GameScreen({
   onChatSend,
   onReportCheatNet,
   forcedAd = null,
+  onThrowNet,
+  externalThrow = null,
 }: Props) {
   const [chatOpen, setChatOpen] = useState(false);
   const [ad, setAd] = useState<{
@@ -96,6 +105,61 @@ export function GameScreen({
     subtitle?: string;
     seconds: number;
   } | null>(null);
+
+  const [throws, setThrows] = useState<ThrowEvent[]>([]);
+  const [throwOpen, setThrowOpen] = useState(false);
+  const pendingThrowRef = useRef<{ itemId: string; to: number } | null>(null);
+  const throwKeyRef = useRef(0);
+  const { cost: throwCost, recordThrow } = useThrowUsage();
+
+  const launchThrow = useCallback((itemId: string, from: number, to: number) => {
+    throwKeyRef.current += 1;
+    const key = throwKeyRef.current;
+    setThrows((prev) => [...prev.slice(-5), { key, itemId, from, to }]);
+  }, []);
+
+  const finishThrow = useCallback((key: number) => {
+    setThrows((prev) => prev.filter((t) => t.key !== key));
+  }, []);
+
+  const doMyThrow = useCallback(
+    (itemId: string, to: number) => {
+      recordThrow();
+      launchThrow(itemId, 0, to);
+      onThrowNet?.(itemId, to);
+    },
+    [recordThrow, launchThrow, onThrowNet],
+  );
+
+  const requestThrow = useCallback(
+    (itemId: string, to: number) => {
+      setThrowOpen(false);
+      if (throwCost.free) {
+        doMyThrow(itemId, to);
+        return;
+      }
+      pendingThrowRef.current = { itemId, to };
+      const item = THROWABLES.find((t) => t.id === itemId);
+      setAd({
+        title: 'Reklam — fırlatma hakkı',
+        subtitle: `${item?.emoji ?? ''} ${item?.name ?? ''} reklamdan sonra fırlatılacak.`,
+        seconds: throwCost.adSeconds,
+      });
+    },
+    [throwCost, doMyThrow],
+  );
+
+  const onAdDone = useCallback(() => {
+    setAd(null);
+    const pending = pendingThrowRef.current;
+    pendingThrowRef.current = null;
+    if (pending) doMyThrow(pending.itemId, pending.to);
+  }, [doMyThrow]);
+
+  useEffect(() => {
+    if (!externalThrow) return;
+    launchThrow(externalThrow.itemId, externalThrow.from, externalThrow.to);
+  }, [externalThrow, launchThrow]);
 
   useEffect(() => {
     if (!forcedAd) return;
@@ -214,11 +278,18 @@ export function GameScreen({
           msg.includes('taş attı')),
     );
     if (!actor) return;
+    if (!netSend && !onThrowNet && Math.random() < 0.07) {
+      const others = state.players.filter((p) => p.id !== actor.id);
+      const target = others[Math.floor(Math.random() * others.length)];
+      const item = THROWABLES[Math.floor(Math.random() * THROWABLES.length)];
+      if (target) launchThrow(item.id, actor.id, target.id);
+      return;
+    }
     if (Math.random() > 0.4) return;
     const pick =
       TABLE_REACTIONS[Math.floor(Math.random() * TABLE_REACTIONS.length)];
     showReaction(actor.id, pick.emoji);
-  }, [state.message, state.phase, state.players, showReaction]);
+  }, [state.message, state.phase, state.players, showReaction, netSend, onThrowNet, launchThrow]);
 
   const onSelectHand = useCallback(
     (tileId: string) => {
@@ -653,6 +724,7 @@ export function GameScreen({
       />
 
       <section
+        data-rack-anchor={0}
         className={[
           'rack',
           handDropLit ? 'rack--drop-hot' : '',
@@ -669,6 +741,37 @@ export function GameScreen({
               onReactEmoji?.(emoji);
             }}
           />
+          <div className="throw-anchor">
+            <button
+              type="button"
+              className={`tool-btn tool-btn--throw ${throwCost.free ? 'is-free' : ''}`}
+              disabled={!playing || !!ad}
+              onClick={() => setThrowOpen((v) => !v)}
+              title={
+                throwCost.free
+                  ? 'Bugünkü ücretsiz fırlatma hakkın var'
+                  : `Fırlatmak için ${throwCost.adSeconds} sn reklam`
+              }
+            >
+              🍅 Fırlat
+              {throwCost.free ? (
+                <span className="tool-btn__badge">1</span>
+              ) : (
+                <span className="tool-btn__badge tool-btn__badge--ad">
+                  ▶{throwCost.adSeconds}
+                </span>
+              )}
+            </button>
+            {throwOpen && playing && (
+              <ThrowPanel
+                targets={[left, top, right].map((p) => ({ id: p.id, name: p.name }))}
+                free={throwCost.free}
+                adSeconds={throwCost.adSeconds}
+                onThrow={requestThrow}
+                onClose={() => setThrowOpen(false)}
+              />
+            )}
+          </div>
           <div className="rack__sort-group" role="group" aria-label="Dizilim">
             <button
               type="button"
@@ -875,9 +978,11 @@ export function GameScreen({
           title={ad.title}
           subtitle={ad.subtitle}
           seconds={ad.seconds}
-          onDone={() => setAd(null)}
+          onDone={onAdDone}
         />
       )}
+
+      <ThrowLayer events={throws} onFinished={finishThrow} />
     </div>
   );
 }

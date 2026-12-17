@@ -265,6 +265,24 @@ function handleMessage(ws, raw, ctx) {
     return;
   }
 
+  if (msg.type === 'throw') {
+    const itemId = String(msg.itemId || '').slice(0, 24);
+    const toSeat = Number(msg.toSeat);
+    if (!/^[a-z0-9_-]+$/i.test(itemId)) return;
+    if (!Number.isInteger(toSeat) || toSeat < 0 || toSeat > 3) return;
+    if (toSeat === client.seat) return;
+    for (const c of room.clients.values()) {
+      if (c.id === client.id) continue;
+      send(c.ws, {
+        type: 'throw',
+        fromSeat: client.seat,
+        toSeat,
+        itemId,
+      });
+    }
+    return;
+  }
+
   if (msg.type === 'chat') {
     const raw = String(msg.text || '').slice(0, 160).trim();
     if (!raw) return;

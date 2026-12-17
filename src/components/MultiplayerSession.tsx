@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   createInitialState,
   reportCheat,
@@ -323,6 +323,26 @@ export function MultiplayerSession({
     };
   })();
 
+  const mySeat = room.seat;
+  const lastThrow = room.lastThrow;
+  const mappedThrow = useMemo(() => {
+    if (!lastThrow || mySeat == null) return null;
+    return {
+      from: (lastThrow.fromSeat - mySeat + 4) % 4,
+      to: (lastThrow.toSeat - mySeat + 4) % 4,
+      itemId: lastThrow.itemId,
+      key: lastThrow.key,
+    };
+  }, [lastThrow, mySeat]);
+  const sendThrow = room.sendThrow;
+  const onThrowNet = useCallback(
+    (itemId: string, toViewSeat: number) => {
+      if (mySeat == null) return;
+      sendThrow(itemId, (toViewSeat + mySeat) % 4);
+    },
+    [sendThrow, mySeat],
+  );
+
   if (room.phase === 'idle' || room.phase === 'connecting' || room.phase === 'error') {
     return (
       <div className="menu lobby">
@@ -497,6 +517,8 @@ export function MultiplayerSession({
         tipsEnabled={tipsEnabled}
         onReactEmoji={(emoji) => room.sendReaction(emoji)}
         externalReaction={mappedReaction}
+        onThrowNet={onThrowNet}
+        externalThrow={mappedThrow}
         chatMessages={room.chatMessages.map((m) => ({
           id: m.id,
           name: m.name,
@@ -553,6 +575,8 @@ export function MultiplayerSession({
       tipsEnabled={tipsEnabled}
       onReactEmoji={(emoji) => room.sendReaction(emoji)}
       externalReaction={mappedReaction}
+      onThrowNet={onThrowNet}
+      externalThrow={mappedThrow}
       chatMessages={room.chatMessages.map((m) => ({
         id: m.id,
         name: m.name,
