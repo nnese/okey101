@@ -87,6 +87,7 @@ function removeClient(room, clientId) {
 }
 
 const AVATAR_KEYS = [
+  'gender',
   'skin',
   'hairColor',
   'hairStyle',

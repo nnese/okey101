@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 export interface AvatarConfig {
+  gender: string;
   skin: string;
   hairColor: string;
   hairStyle: string;
@@ -17,6 +18,11 @@ export interface AvatarOption {
   label: string;
   color?: string;
 }
+
+export const GENDERS: AvatarOption[] = [
+  { id: 'erkek', label: 'Erkek' },
+  { id: 'kadin', label: 'Kadın' },
+];
 
 export const SKIN_TONES: AvatarOption[] = [
   { id: 'porselen', label: 'Porselen', color: '#f8dcc8' },
@@ -112,6 +118,7 @@ export const AVATAR_FIELDS: {
   label: string;
   options: AvatarOption[];
 }[] = [
+  { key: 'gender', label: 'Cinsiyet', options: GENDERS },
   { key: 'skin', label: 'Ten rengi', options: SKIN_TONES },
   { key: 'hairStyle', label: 'Saç modeli', options: HAIR_STYLES },
   { key: 'hairColor', label: 'Saç rengi', options: HAIR_COLORS },
@@ -124,6 +131,7 @@ export const AVATAR_FIELDS: {
 ];
 
 export const DEFAULT_AVATAR: AvatarConfig = {
+  gender: 'erkek',
   skin: 'bugday',
   hairColor: 'kahve',
   hairStyle: 'yandan',
@@ -138,6 +146,7 @@ export const DEFAULT_AVATAR: AvatarConfig = {
 /** AI ve boş koltuk karakterleri */
 const PRESETS: Record<string, AvatarConfig> = {
   Ayşe: {
+    gender: 'kadin',
     skin: 'acik',
     hairColor: 'kahve',
     hairStyle: 'bob',
@@ -149,6 +158,7 @@ const PRESETS: Record<string, AvatarConfig> = {
     makeup: 'ruj',
   },
   Mehmet: {
+    gender: 'erkek',
     skin: 'esmer',
     hairColor: 'siyah',
     hairStyle: 'kisa',
@@ -160,6 +170,7 @@ const PRESETS: Record<string, AvatarConfig> = {
     makeup: 'yok',
   },
   Zeynep: {
+    gender: 'kadin',
     skin: 'porselen',
     hairColor: 'kizil',
     hairStyle: 'uzun',
@@ -171,6 +182,7 @@ const PRESETS: Record<string, AvatarConfig> = {
     makeup: 'allik',
   },
   Can: {
+    gender: 'erkek',
     skin: 'koyu',
     hairColor: 'siyah',
     hairStyle: 'kivircik',
@@ -200,6 +212,11 @@ export function sanitizeAvatar(raw: unknown): AvatarConfig | null {
       out[field.key] = v;
     }
   }
+  if (typeof src.gender !== 'string') {
+    const feminine =
+      out.makeup !== 'yok' || ['uzun', 'bob', 'topuz', 'atkuyrugu'].includes(out.hairStyle);
+    out.gender = feminine && out.facial === 'yok' ? 'kadin' : 'erkek';
+  }
   return out;
 }
 
@@ -209,6 +226,8 @@ export function randomAvatar(): AvatarConfig {
     const opts = field.options;
     out[field.key] = opts[Math.floor(Math.random() * opts.length)].id;
   }
+  if (out.gender === 'kadin' && Math.random() < 0.9) out.facial = 'yok';
+  if (out.gender === 'erkek' && Math.random() < 0.8) out.makeup = 'yok';
   return out;
 }
 

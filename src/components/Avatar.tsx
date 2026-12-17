@@ -70,8 +70,15 @@ function blobPath(cx: number, cy: number, r: number, rnd: () => number, points =
   return d + 'Z';
 }
 
-const FACE_PATH =
-  'M28 44 C28 25 37 17 50 17 C63 17 72 25 72 44 C72 58 65 69 50 71 C35 69 28 58 28 44 Z';
+/** Erkek: daha geniş, köşeli çene */
+const FACE_MALE =
+  'M27.5 43 C27.5 24 37 17 50 17 C63 17 72.5 24 72.5 43 C72.5 56 68 65 60 69.5 C56 71.6 44 71.6 40 69.5 C32 65 27.5 56 27.5 43 Z';
+/** Kadın: daha dar, yumuşak ve sivri çene */
+const FACE_FEMALE =
+  'M29 44 C29 25 38 18 50 18 C62 18 71 25 71 44 C71 57 63 68 50 70.5 C37 68 29 57 29 44 Z';
+
+const SHOULDERS_MALE = 'M3 102 C5 84 19 77 37 75 L63 75 C81 77 95 84 97 102 Z';
+const SHOULDERS_FEMALE = 'M13 102 C15 87 26 80 40 77 L60 77 C74 80 85 87 87 102 Z';
 
 const LONG_BACK =
   'M24 44 C22 19 36 11 50 11 C64 11 78 19 76 44 C77 60 81 74 78 86 C72 90 64 88 61 82 L39 82 C36 88 28 90 22 86 C19 74 23 60 24 44 Z';
@@ -360,10 +367,12 @@ function Eyes({
   mood,
   iris,
   lid,
+  female,
 }: {
   mood: AvatarMood;
   iris: string;
   lid: string;
+  female: boolean;
 }) {
   if (mood === 'hit' || mood === 'ouch') {
     return (
@@ -393,10 +402,22 @@ function Eyes({
       </g>
       <path
         d={`M${cx - 5} 45.2 Q${cx} 41.6 ${cx + 5} 45.2`}
-        stroke={lid}
-        strokeWidth="1.1"
+        stroke={female ? '#1d1412' : lid}
+        strokeWidth={female ? 1.5 : 1.1}
         fill="none"
       />
+      {female && (
+        <path
+          d={
+            cx < 50
+              ? `M${cx - 4.6} 44.6 L${cx - 6.4} 43.2 M${cx - 3.4} 43.4 L${cx - 4.8} 41.6`
+              : `M${cx + 4.6} 44.6 L${cx + 6.4} 43.2 M${cx + 3.4} 43.4 L${cx + 4.8} 41.6`
+          }
+          stroke="#1d1412"
+          strokeWidth="0.9"
+          strokeLinecap="round"
+        />
+      )}
     </g>
   );
   return (
@@ -407,7 +428,16 @@ function Eyes({
   );
 }
 
-function Mouth({ mood, lip }: { mood: AvatarMood; lip: string }) {
+function Mouth({ mood, lip, female }: { mood: AvatarMood; lip: string; female: boolean }) {
+  if (female && (mood === 'idle' || mood === 'turn')) {
+    return (
+      <g>
+        <path d="M44.6 61.2 Q47.4 59.4 50 60.5 Q52.6 59.4 55.4 61.2 Q50 62.2 44.6 61.2 Z" fill={lip} />
+        <path d="M44.6 61.2 Q50 65 55.4 61.2 Q50 62.2 44.6 61.2 Z" fill={lip} opacity="0.85" />
+        <path d="M47.5 62.6 Q50 63.3 52.5 62.6" stroke="#fff" strokeWidth="0.5" opacity="0.35" fill="none" />
+      </g>
+    );
+  }
   switch (mood) {
     case 'happy':
     case 'throw':
@@ -443,7 +473,7 @@ function Mouth({ mood, lip }: { mood: AvatarMood; lip: string }) {
   }
 }
 
-function Brows({ mood, color }: { mood: AvatarMood; color: string }) {
+function Brows({ mood, color, female }: { mood: AvatarMood; color: string; female: boolean }) {
   let left = 'M35.5 39.6 Q41 36.6 46 38.8';
   let right = 'M54 38.8 Q59 36.6 64.5 39.6';
   if (mood === 'hit' || mood === 'ouch') {
@@ -456,7 +486,13 @@ function Brows({ mood, color }: { mood: AvatarMood; color: string }) {
     right = 'M54 37.4 Q59 35.2 64.5 38.4';
   }
   return (
-    <g stroke={color} strokeWidth="2.3" fill="none" strokeLinecap="round">
+    <g
+      stroke={color}
+      strokeWidth={female ? 1.5 : 2.7}
+      fill="none"
+      strokeLinecap="round"
+      transform={female ? 'translate(0 -0.8)' : undefined}
+    >
       <path d={left} />
       <path d={right} />
     </g>
@@ -621,8 +657,14 @@ export function Avatar({ config, size = 56, mood = 'idle', gaze, faceFx, classNa
   const skinDeep = shade(skin, -0.38);
   const skinLight = shade(skin, 0.18);
   const hairDark = shade(hair, -0.3);
+  const female = config.gender === 'kadin';
+  const facePath = female ? FACE_FEMALE : FACE_MALE;
   const lip =
-    config.makeup === 'ruj' || config.makeup === 'ikisi' ? '#b5283a' : shade(skin, -0.42);
+    config.makeup === 'ruj' || config.makeup === 'ikisi'
+      ? '#b5283a'
+      : female
+        ? '#c4707a'
+        : shade(skin, -0.42);
   const blush = config.makeup === 'allik' || config.makeup === 'ikisi';
   const hatOn = ['kasket', 'fotr', 'bere'].includes(config.accessory);
 
@@ -668,13 +710,13 @@ export function Avatar({ config, size = 56, mood = 'idle', gaze, faceFx, classNa
           <stop offset="100%" stopColor={hairDark} />
         </linearGradient>
         <clipPath id={`fc${uid}`}>
-          <path d={FACE_PATH} />
+          <path d={facePath} />
         </clipPath>
       </defs>
 
       <g className="av-body">
         {/* Omuzlar + gömlek */}
-        <path d="M8 102 C10 86 22 79 38 76 L62 76 C78 79 90 86 92 102 Z" fill={`url(#sh${uid})`} />
+        <path d={female ? SHOULDERS_FEMALE : SHOULDERS_MALE} fill={`url(#sh${uid})`} />
         <path d="M40 76 L50 89 L60 76" stroke={shade(shirt, -0.4)} strokeWidth="1.6" fill="none" />
         <path d="M38 76 L44 74 L50 86 L56 74 L62 76" stroke={shade(shirt, 0.25)} strokeWidth="1" fill="none" opacity="0.6" />
 
@@ -688,7 +730,14 @@ export function Avatar({ config, size = 56, mood = 'idle', gaze, faceFx, classNa
           <HairBack style={hatOn && config.hairStyle === 'topuz' ? 'kisa' : config.hairStyle} color={`url(#hr${uid})`} />
 
           {/* Boyun */}
-          <path d="M42 60 L42 78 Q50 84 58 78 L58 60 Z" fill={skinShadow} />
+          {female ? (
+            <path d="M44 60 L44 79 Q50 83 56 79 L56 60 Z" fill={skinShadow} />
+          ) : (
+            <>
+              <path d="M41 60 L41 78 Q50 84 59 78 L59 60 Z" fill={skinShadow} />
+              <path d="M49 72 Q50 74.5 51 72" stroke={skinDeep} strokeWidth="0.9" fill="none" opacity="0.6" />
+            </>
+          )}
           <ellipse cx="50" cy="67" rx="9" ry="3" fill="#000" opacity="0.14" />
 
           {/* Kulaklar */}
@@ -698,7 +747,7 @@ export function Avatar({ config, size = 56, mood = 'idle', gaze, faceFx, classNa
           <path d="M73 45 Q74.4 48 72.6 51" stroke={skinDeep} strokeWidth="0.8" fill="none" />
 
           {/* Yüz */}
-          <path d={FACE_PATH} fill={`url(#sk${uid})`} />
+          <path d={facePath} fill={`url(#sk${uid})`} />
           <path
             d="M32 58 C36 66 43 70 50 70.6 C57 70 64 66 68 58 C64 64 57 68 50 68.4 C43 68 36 64 32 58 Z"
             fill={skinDeep}
@@ -712,8 +761,8 @@ export function Avatar({ config, size = 56, mood = 'idle', gaze, faceFx, classNa
             </>
           )}
 
-          <Eyes mood={mood} iris={iris} lid={skinDeep} />
-          <Brows mood={mood} color={hairDark} />
+          <Eyes mood={mood} iris={iris} lid={skinDeep} female={female} />
+          <Brows mood={mood} color={hairDark} female={female} />
 
           {/* Burun */}
           <path
@@ -726,7 +775,7 @@ export function Avatar({ config, size = 56, mood = 'idle', gaze, faceFx, classNa
           <ellipse cx="52.4" cy="53" rx="1.2" ry="2.4" fill="#fff" opacity="0.14" />
 
           <FacialHair kind={config.facial} color={hairDark} />
-          <Mouth mood={mood} lip={lip} />
+          <Mouth mood={mood} lip={lip} female={female} />
 
           <g fill={`url(#hr${uid})`}>
             {!(hatOn && ['kisa', 'yandan', 'kivircik', 'mohikan'].includes(config.hairStyle)) && (

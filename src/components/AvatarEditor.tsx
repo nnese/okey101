@@ -33,7 +33,12 @@ export function AvatarEditor({ open, onClose }: Props) {
   if (!open) return null;
 
   const update = (key: keyof AvatarConfig, value: string) => {
-    setAvatar({ ...avatar, [key]: value });
+    const next = { ...avatar, [key]: value };
+    if (key === 'gender' && value !== avatar.gender) {
+      if (value === 'kadin') next.facial = 'yok';
+      if (value === 'erkek') next.makeup = 'yok';
+    }
+    setAvatar(next);
   };
 
   const preview = (m: AvatarMood) => {
