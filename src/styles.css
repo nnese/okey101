@@ -3990,3 +3990,410 @@ button.tile:disabled {
     transform: translate(-50%, -22px) scale(1);
   }
 }
+
+/* ---------- Acik eller varken yerlesim ---------- */
+.table {
+  grid-template-rows: auto minmax(clamp(170px, 34dvh, 400px), 1fr) auto auto auto;
+}
+
+.table__felt {
+  container: felt / size;
+}
+
+.opened {
+  --opened-h: clamp(74px, 17dvh, 136px);
+  max-height: var(--opened-h);
+  padding: 0 2px;
+  gap: 3px;
+}
+
+.opened__title {
+  font-size: 0.6rem;
+}
+
+.opened__scroller {
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 168, 75, 0.45) transparent;
+}
+
+.opened__scroller::-webkit-scrollbar {
+  height: 5px;
+}
+
+.opened__scroller::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: rgba(212, 168, 75, 0.45);
+}
+
+.opened__scroller::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.opened__player {
+  min-width: 0;
+  max-width: min(460px, 86vw);
+  max-height: calc(var(--opened-h) - 18px);
+  overflow-y: auto;
+  padding: 4px 8px 5px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 168, 75, 0.4) transparent;
+}
+
+.opened__head {
+  margin-bottom: 3px;
+}
+
+.opened__head-left {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.opened__points {
+  padding: 1px 7px;
+  font-size: 0.66rem;
+}
+
+.opened__melds {
+  gap: 4px;
+}
+
+.opened__meld {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 2px;
+}
+
+.opened__meld .tile--small {
+  width: clamp(19px, calc(var(--tile-w) * 0.56), 28px);
+  height: clamp(26px, calc(var(--tile-h) * 0.56), 38px);
+}
+
+.opened__meld .tile--small .tile__num {
+  font-size: clamp(0.62rem, calc(var(--tile-font) * 0.58), 0.9rem);
+}
+
+.opened__meld-pts {
+  padding: 0 2px;
+  font-size: 0.56rem;
+}
+
+/* Tepki satiri tek satir, yana kayar */
+.rack__tools .react-bar {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 0 0 2px;
+  scrollbar-width: none;
+}
+
+.rack__tools .react-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.rack__tools .react-bar__btn {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  font-size: 1rem;
+}
+
+.rack__tools .react-bar__btn--meme {
+  width: 32px;
+  height: 32px;
+}
+
+.rack__tools .react-bar__btn--meme .meme-sticker--sm {
+  width: 28px;
+  height: 28px;
+}
+
+/* Masa alani kisaldikca koltuklar kuculur */
+@container felt (max-height: 400px) {
+  .seat--top .mini-rack {
+    display: none;
+  }
+
+  .seat__portrait {
+    width: 46px;
+    height: 46px;
+  }
+
+  .seat__type {
+    display: none;
+  }
+
+  .seat__report {
+    margin-top: 3px;
+    padding: 2px 6px;
+    font-size: 0.58rem;
+  }
+
+  .table__center {
+    padding: 24px clamp(8px, 14cqw, 150px);
+  }
+
+  .pile {
+    gap: 3px;
+    padding: 4px;
+  }
+
+  .pile small {
+    display: none;
+  }
+}
+
+@container felt (max-height: 300px) {
+  .seat .mini-rack {
+    display: none;
+  }
+
+  .seat__portrait {
+    width: 38px;
+    height: 38px;
+  }
+
+  .seat__card {
+    gap: 6px;
+    padding: 3px 8px 3px 3px;
+  }
+
+  .seat--right .seat__card {
+    padding: 3px 3px 3px 8px;
+  }
+
+  .seat--top {
+    top: 4px;
+  }
+
+  .seat--bottom {
+    bottom: 4px;
+  }
+
+  .seat--bottom .seat__stats {
+    display: none;
+  }
+
+  .table__center {
+    padding: 8px clamp(8px, 14cqw, 150px);
+  }
+}
+
+@container felt (max-height: 230px) {
+  .seat--top .seat__stats {
+    display: none;
+  }
+
+  .pile__label {
+    display: none;
+  }
+
+  .pile__stack,
+  .table__center .tile {
+    --tile-w: 34px;
+    --tile-h: 46px;
+  }
+}
+
+/* Deste: kapali taslar (ic katman olmadan da gorunsun) */
+.pile__stack .tile.tile--back {
+  border-radius: clamp(4px, calc(var(--tile-w) * 0.14), 8px);
+  border: 1px solid rgba(212, 168, 75, 0.55);
+  background: linear-gradient(145deg, #2a7a5c 0%, #14503c 55%, #0c3226 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.35),
+    0 2px 5px rgba(0, 0, 0, 0.4);
+}
+
+.pile__stack .tile.tile--back::after {
+  content: '';
+  position: absolute;
+  inset: 18%;
+  border-radius: 3px;
+  border: 1px solid rgba(212, 168, 75, 0.35);
+  background: repeating-linear-gradient(-28deg, transparent 0 2px, rgba(212, 168, 75, 0.14) 2px 3px);
+}
+
+/* Istaka icerigi kadar yer alir, asla kesilmez */
+.rack {
+  max-width: min(780px, 100%);
+  min-height: max-content;
+}
+
+@media (max-height: 820px) {
+  .rack__hint {
+    display: none;
+  }
+}
+
+/* Masa cok kisaldiginda koltuklar tek satir kart olur */
+@container felt (max-height: 170px) {
+  .seat__portrait {
+    width: 30px;
+    height: 30px;
+  }
+
+  .seat__card {
+    padding: 2px 6px 2px 2px;
+  }
+
+  .seat__info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .seat__stats {
+    display: none;
+  }
+
+  .seat__report {
+    width: auto;
+    margin: 0;
+    padding: 1px 5px;
+    font-size: 0.52rem;
+  }
+
+  .table__center {
+    padding: 36px clamp(8px, 14cqw, 150px);
+  }
+
+  .pile__stack,
+  .table__center .tile {
+    --tile-w: 28px;
+    --tile-h: 40px;
+  }
+}
+
+/* Yatay telefon: acik eller masanin saginda, istaka tek satir arac */
+@media (orientation: landscape) and (max-height: 500px) {
+  .table {
+    grid-template-columns: minmax(0, 1fr) minmax(190px, 36%);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'bar bar'
+      'felt opened'
+      'msg msg'
+      'rack rack';
+    column-gap: 6px;
+  }
+
+  .table:not(:has(.opened)) {
+    grid-template-areas:
+      'bar bar'
+      'felt felt'
+      'msg msg'
+      'rack rack';
+  }
+
+  .table__bar {
+    grid-area: bar;
+  }
+
+  .table__felt {
+    grid-area: felt;
+  }
+
+  .table__msg {
+    grid-area: msg;
+  }
+
+  .rack {
+    grid-area: rack;
+  }
+
+  .opened {
+    grid-area: opened;
+    --opened-h: 100%;
+    max-height: none;
+    min-height: 0;
+  }
+
+  .opened__scroller {
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .opened__player {
+    max-width: none;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .table__scores {
+    display: none;
+  }
+
+  .rack__tools {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .rack__tools::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rack__tools > * {
+    flex: 0 0 auto;
+  }
+
+  .rack__tools::after {
+    content: '';
+    flex: 0 0 220px;
+  }
+
+  .rack__tools .react-bar {
+    width: auto;
+    overflow: visible;
+  }
+}
+
+/* Tur sonu: kendi kartin yerinde kalir, acilan taslar yukari dogru buyur */
+.seat--bottom.seat--reveal {
+  bottom: 8px;
+}
+
+/* Kisa yatay ekranda istaka taslari yukseklige gore de kuculur */
+@media (orientation: landscape) and (max-height: 500px) {
+  .table {
+    --tile-w: clamp(20px, min(calc((100vw - 120px) / 15), calc((100dvh - 300px) / 3.44)), 36px);
+    --tile-h: calc(var(--tile-w) * 1.72);
+    --tile-radius: clamp(3px, calc(var(--tile-w) * 0.1), 6px);
+    --tile-font: clamp(0.62rem, calc(var(--tile-w) * 0.46), 1.2rem);
+    --rack-board-w: calc(15 * var(--tile-w) + 14 * var(--tile-gap));
+  }
+
+  .rack__tools {
+    margin-bottom: 4px;
+  }
+}
+
+@container felt (max-height: 170px) {
+  .seat__report {
+    font-size: 0;
+    line-height: 1;
+  }
+
+  .seat__report::before {
+    content: '\1F6A8';
+    font-size: 0.72rem;
+  }
+
+  .table__center {
+    gap: 10px;
+    padding-inline: 0;
+  }
+
+  .table__center .pile {
+    min-width: 0;
+    padding: 2px;
+  }
+}
